@@ -1,27 +1,30 @@
 name: Java CI
 
-on: [ push ]
+on: [push, pull_request]
+
+permissions:
+  contents: read
 
 jobs:
-  buildJar:
+  build:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
-          distribution: 'temurin'
+          distribution: temurin
           java-version: '17'
+          cache: gradle
 
-      - name: Build plugin jar
-        run: |
-          chmod +x gradlew
-          ./gradlew jar
+      - name: Run the tests and build the jar
+        run: ./gradlew test jar --console=plain
 
-      - name: Upload built jar file
-        uses: actions/upload-artifact@v4
+      - name: Upload the jar
+        uses: actions/upload-artifact@v7
         with:
-          name: ${{ github.event.repository.name }}
+          name: BlockIPMindustryPlugin
           path: build/libs/*.jar
+          if-no-files-found: error
