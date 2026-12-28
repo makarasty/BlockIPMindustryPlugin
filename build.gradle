@@ -4,7 +4,7 @@ plugins {
 
 apply plugin: "java"
 
-version = '1.0'
+version = new groovy.json.JsonSlurper().parse(file('plugin.json')).version
 
 spotless {
     java {
