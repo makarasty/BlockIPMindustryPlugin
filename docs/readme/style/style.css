@@ -1,21 +1,11 @@
-/* Hero: name and the real menu on top, the gates below. */
-.w { display: flex; flex-direction: column; width: 1200px; height: 660px; }
-.top { display: flex; flex-direction: row; justify-content: space-between; align-items: center; height: 300px; }
+/* Hero: the name beside the real menu. */
+.top { display: flex; flex-direction: row; justify-content: space-between; align-items: center; width: 1200px; height: 300px; }
 .l { display: flex; flex-direction: column; width: 520px; }
 .nm { font-size: 112px; font-weight: 800; line-height: 1.15; letter-spacing: -2px; padding-left: 4px; }
 .ln { font-size: 40px; font-weight: 600; line-height: 1.2; margin-top: 10px; }
 .ln2 { font-size: 29px; color: var(--muted); margin-top: 12px; }
 .r { display: flex; width: 620px; height: 279px; border: 3px solid var(--mark); border-radius: 10px; overflow: hidden; }
 .r img { width: 620px; height: 279px; }
-.gs { display: flex; flex-direction: row; margin-top: 36px; height: 320px; }
-.lane { display: flex; flex-direction: column; flex: 1; }
-.g { display: flex; flex-direction: column; height: 208px; border-left: 8px solid var(--mark); background: var(--surface); padding: 16px 14px 16px 22px; gap: 12px; justify-content: center; }
-.row { display: flex; flex-direction: row; gap: 12px; height: 32px; align-items: center; }
-.b { width: 28px; height: 28px; background: var(--bad); border-radius: 4px; }
-.p { width: 28px; height: 28px; background: var(--mark); border-radius: 14px; }
-.e { width: 28px; height: 28px; }
-.t { font-size: 30px; font-weight: 700; padding-left: 4px; margin-top: 14px; }
-.s { font-size: 26px; color: var(--muted); padding-left: 4px; }
 
 /* Step cards: how a connection is checked, how a raid goes. */
 .st { display: flex; flex-direction: row; width: 1200px; gap: 0; }

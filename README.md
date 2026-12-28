@@ -1,7 +1,7 @@
 <h1>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero.dark.svg">
-  <img alt="BlockIP. Bots stay out, players stay in. Red squares are bots and yellow circles are players: fewer bots remain after the flood limit, the VPN check and raid mode, and only players reach the server." src="docs/readme/hero.light.svg" width="838">
+  <img alt="BlockIP. Bots stay out, players stay in. Anti-raid plugin for Mindustry servers, with the menu that asks a newcomer to press a word." src="docs/readme/hero.light.svg" width="838">
 </picture>
 </h1>
 
@@ -13,7 +13,7 @@ Keeps join bots, VPN floods and vote-kick raids off your Mindustry server. One j
 
 <img alt="A Mindustry base. Twelve players named vx and a number join, raid mode turns on, and 90 seconds later all twelve are disconnected." src="docs/readme/raid.webp" width="838">
 
-This is a raid. Twelve bots join within four seconds, raid mode turns on by itself, so they can neither chat, build nor vote, and after 90 seconds all twelve are kicked. The regular on the screen just keeps playing.
+Twelve bots join, raid mode turns on by itself, and 90 seconds later all twelve are out. The regular on the screen just keeps playing.
 
 | What comes at your server | What BlockIP does |
 | :--- | :--- |
@@ -26,11 +26,17 @@ This is a raid. Twelve bots join within four seconds, raid mode turns on by itse
 
 ## What a newcomer sees
 
-During a raid you walk a few steps and press the button with the right word. That is all, once per raid.
+Walk a few steps, press the right word, play on. Once per raid.
 
 <img alt="A newcomer reads the anti-bot message, walks a few steps, presses the button that says tiger and plays on." src="docs/readme/check.webp" width="838">
 
-Both clips are real footage from a local test server with made-up players.
+## Chat spam
+
+The same line from several newcomers stops at the second one, and five of them turn raid mode on. Regulars keep chatting.
+
+<img alt="Five bots join and post the same line. Two lines appear, the other three do not, and a regular player's message still goes through." src="docs/readme/spam.webp" width="838">
+
+All three clips are real footage from a local test server with made-up players.
 
 ## Install
 
@@ -40,30 +46,18 @@ You need a Mindustry **v8** server (build 149 or newer) on Java 17 or newer. A *
 2. Restart the server. The log says `BlockIp loaded.`
 3. Type `blockipstats` in the server console to see that it works.
 
-That is enough: flood limits, the VPN check, the vote gate and raid mode are on with sensible defaults. A warning about a missing `MaxMind DB file` is fine, that file is only for blocking countries.
+That is enough, the defaults protect the server from the first start. A warning about a missing `MaxMind DB file` is fine: that file is only for [blocking countries](docs/joining.md#countries), which is optional.
 
 Two things to know on the first day:
 
-- Everyone starts with no playtime on record. Casting a vote takes 10 active minutes and starting a kick takes 20. To let your regulars vote at once, add them with `adduuid <uuid>`.
-- At most two players may play from one address. If a family or a dorm shares one, add it with `addwhitelist <ip>`.
+- Nobody has playtime on record yet, and voting takes 10 active minutes, starting a kick 20. `adduuid <uuid>` lets a regular vote at once.
+- At most two players may play from one address. `addwhitelist <ip>` lifts that for a family or a dorm.
 
 Updating from an older version, or already using BotEradicator? See [updating.md](docs/updating.md).
 
-### Country blocking
-
-This part is optional and needs a free database file that turns addresses into countries.
-
-1. Get one of these:
-   - [DB-IP Country Lite](https://db-ip.com/db/download/ip-to-country-lite), MMDB format. No account needed. Unpack the `.gz` file.
-   - [GeoLite2 Country](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data) from MaxMind. Needs a free account.
-2. Rename the `.mmdb` file to `ip.mmdb` and put it into `config/mods/blockip/`.
-3. Type `blockipreload`, then `addcountry <code>` for each country, for example `addcountry US`.
-
-I do not attach the database to releases: MaxMind wants old copies deleted within 30 days of an update, and a file in a release stays there for good.
-
 ## Everyday commands
 
-All of them are typed in the server console. The full list is in [commands.md](docs/commands.md).
+Typed in the server console. [Full list](docs/commands.md).
 
 | Command | What it does |
 | :--- | :--- |
@@ -83,28 +77,23 @@ The same raid in the server console:
 
 ## How it works
 
-**Every connection** passes these checks, the cheapest first:
+**Every connection:**
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/join.dark.svg">
   <img alt="Flood limit, players per address, VPN list, country, then the player is in game and can vote after 10 minutes of play." src="docs/readme/join.light.svg" width="838">
 </picture>
 
-**A raid** goes like this:
+**A raid:**
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/raid.dark.svg">
   <img alt="Six look-alike joins in 30 seconds turn raid mode on. Newcomers walk and press a button. Who does not answer in 90 seconds is kicked. After 10 calm minutes raid mode ends." src="docs/readme/raid.light.svg" width="838">
 </picture>
 
-The details, with every rule and number:
+Every rule and number: [connections](docs/joining.md) · [trust and raid mode](docs/raids.md) · [votes](docs/votes.md) · [settings](docs/configuration.md)
 
-- [How a connection is checked](docs/joining.md): floods, VPN modes, the button, countries, whitelists
-- [Trust and raid mode](docs/raids.md): who counts as a regular, what starts a raid, chat floods
-- [Votes](docs/votes.md): who may vote and when a kick passes
-- [Settings](docs/configuration.md): every key of `config.json`
-
-No bot check is perfect. A bot written for your server can read the word from the menu, so BlockIP also looks at who really plays, and it never lets a passed check count during a VPN flood.
+No bot check is perfect: a bot written for your server can read the word from the menu. So BlockIP also looks at who really plays.
 
 ## Works with
 
@@ -125,7 +114,7 @@ You need JDK 17 or 21.
 ./gradlew test jar
 ```
 
-On Windows it is `gradlew test jar`. The plugin is then in `build/libs/BlockIPMindustryPlugin.jar`. Use this jar and not a bare class build: it carries the `maxmind-db` library, and without it the plugin stops with `NoClassDefFoundError`.
+The plugin is then in `build/libs/BlockIPMindustryPlugin.jar`.
 
 ## License and data
 

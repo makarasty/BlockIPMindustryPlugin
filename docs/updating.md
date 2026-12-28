@@ -13,7 +13,7 @@ You need a Mindustry **v8** server (build 149 or newer). On v7 (builds 145 and 1
 5. If you use Essentials and turned on its VPN rule, set `rules.vpn: false` in `config/mods/Essentials/config/config_protect.yaml`.
 6. Start the server and type `blockipstats`.
 
-`ip.mmdb` stays where it is and keeps working. The copy that came with v0.2 is from February 2025, so a [fresh one](../README.md#country-blocking) is a good idea.
+`ip.mmdb` stays where it is and keeps working. The copy that came with v0.2 is from February 2025, so a [fresh one](joining.md#countries) is a good idea.
 
 ### What changes for your players
 

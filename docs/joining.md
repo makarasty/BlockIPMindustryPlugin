@@ -123,7 +123,17 @@ The challenge stops general join bots. It does not stop a bot written for your s
 
 ## Countries
 
-- With a [country database](../README.md#country-blocking) in place, players from countries in `blockedCountries` are kicked with `kickText` and the address is blocked for `blockSeconds`.
+This part is optional and needs a free database file that turns addresses into countries.
+
+1. Get one of these:
+   - [DB-IP Country Lite](https://db-ip.com/db/download/ip-to-country-lite), MMDB format. No account needed. Unpack the `.gz` file.
+   - [GeoLite2 Country](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data) from MaxMind. Needs a free account.
+2. Rename the `.mmdb` file to `ip.mmdb` and put it into `config/mods/blockip/`.
+3. Type `blockipreload`, then `addcountry <code>` for each country, for example `addcountry US`.
+
+I do not attach the database to releases: MaxMind wants old copies deleted within 30 days of an update, and a file in a release stays there for good.
+
+- With the database in place, players from countries in `blockedCountries` are kicked with `kickText` and the address is blocked for `blockSeconds`.
 - This works for IPv4 and IPv6.
 - A VPN address is checked too, even when the VPN rules let it in.
 - Without the database this check does nothing. See [troubleshooting.md](troubleshooting.md#country-blocking-does-nothing-no-ipmmdb).

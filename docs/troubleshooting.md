@@ -83,7 +83,7 @@ The log says `MaxMind DB file not found at: ...` and `blockipstats` says `GeoIP 
 - The file must be named exactly `ip.mmdb`.
 - It must be in `config/mods/blockip/`. The log line shows the full path.
 - Run `blockipreload` after placing it.
-- How to get the file: [install steps](../README.md#install).
+- How to get the file: [Countries](joining.md#countries).
 
 If the file is there and `blockipreload` prints `Error reloading config` with `InvalidDatabaseException`, the file is damaged or is not a MaxMind database. Your settings are loaded, but the VPN list was not refreshed. Replace the file and reload again.
 
@@ -160,6 +160,7 @@ Single challenge failures and single refused votes have no line of their own, on
 
 | Log line | Meaning | What to do |
 | :--- | :--- | :--- |
+| `NoClassDefFoundError` with `com/maxmind` | A jar built without the bundled library | Use the jar from the release or from `gradlew jar`, not a bare class build |
 | `MaxMind DB file not found at: <path>` | No country database | See [above](#country-blocking-does-nothing-no-ipmmdb) |
 | `BlockIp: GeoIP lookup failed for <address>` | One address could not be looked up. It was let through | If it repeats, replace `ip.mmdb` |
 | `BlockIp: VPN list download failed, keeping the cached copy: <cause>` | No new VPN list | See [above](#vpn-list-download-failed) |
