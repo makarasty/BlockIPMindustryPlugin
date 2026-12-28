@@ -16,6 +16,9 @@ Mindustry's own checks (bans, recent kicks, player limit, game version, mods) ru
 ## At accept: connection floods
 
 - An address that opens more than `maxConnectionsPerIp` connections (4) within `connectionWindowMs` (1000 ms) is blocked.
+- So is one that opens more than eight times that number (32) within a minute.
+- An address may have 4 open connections that have not asked to join yet. More are closed at once, and one that says nothing for 15 seconds is closed too. Otherwise a single address could take every player slot.
+- An IPv6 address counts together with its whole /64 network, because one machine usually owns all of it. The same goes for the limit below.
 - The block lasts `blockSeconds` (60).
 - While it is blocked, every new connection from it is closed at once.
 - Trying again during a block does not make the block longer.
@@ -33,9 +36,8 @@ Mindustry's own checks (bans, recent kicks, player limit, game version, mods) ru
 BlockIP uses the [X4BNet](https://github.com/X4BNet/lists_vpn) lists of hosting (datacenter) and VPN networks.
 
 - The lists are saved in `config/mods/blockip/vpn-ipv4.txt` and read from there after a restart.
-- When the server starts, a copy older than `vpnListRefreshHours` (24) is downloaded again.
-- A server that keeps running does not download it again by itself. `blockipreload` downloads it at any time.
-- If a download fails, the last good copy stays in use.
+- When the server starts, a copy older than `vpnListRefreshHours` (24) is downloaded again. A server that keeps running downloads it every `vpnListRefreshHours`, and `blockipreload` does it at any time.
+- If a download fails, takes over two minutes, is not a list or covers more than a quarter of all addresses, the last good copy stays in use.
 - The lists hold IPv4 networks only, so an IPv6 address is never treated as a VPN.
 
 ### VPN modes
@@ -46,7 +48,7 @@ BlockIP uses the [X4BNet](https://github.com/X4BNet/lists_vpn) lists of hosting 
 | `auto` (default) | It may join a quiet server. It is stopped while the server is busy or under a burst of VPN joins. |
 | `always` | It is always stopped. |
 
-"Stopped" means the [button challenge](#the-button-challenge) when `vpnChallenge` is on (the default), and a kick when it is off. Attack mode is the exception: it always kicks.
+"Stopped" means the [button challenge](#the-button-challenge) when `vpnChallenge` is on (the default), and a kick when it is off. Attack mode is the exception: it kicks everyone but admins and [trusted](raids.md) players, who get the button.
 
 ### Busy server
 
@@ -58,8 +60,8 @@ Attack mode exists only in `auto`.
 
 - It starts when VPN joins from `vpnBurstJoins` different addresses (8) arrive within `vpnBurstSeconds` (60).
 - It lasts `vpnBurstHoldMinutes` (10). Then the normal rules return, and a new burst can start it again.
-- While it is on, every VPN address is kicked and blocked, even one that passed the button challenge before. Letting a flood in would send the map to every bot.
-- When it starts, VPN players already in game who connected during the burst are kicked too. Whitelisted players and players who passed a challenge stay.
+- While it is on, a VPN address is kicked and blocked, even one that passed the button challenge before. Letting a flood in would send the map to every bot. Admins and trusted players get the button instead, unless `vpnChallenge` is off.
+- When it starts, VPN players already in game who connected during the burst are kicked too. Admins, trusted and whitelisted players and players who passed a challenge stay.
 - A VPN player who is still loading the map at that moment is not kicked.
 - One address counts once, however often it reconnects.
 - Joins stopped on a busy server count toward a burst, so a flood at a full server is still noticed.
@@ -106,6 +108,7 @@ A failure has these results:
 - The player is kicked with `challengeFailText`.
 - The uuid is **flagged**: it is challenged on every later join and gets 50 suspicion points.
 - An address on the VPN list is also blocked for `blockSeconds`.
+- A uuid with 30 active minutes (`voteMinActiveMinutes`) that never finished joining is not flagged. It may be a stranger who sent a regular's uuid.
 - Any other address is not blocked. It may be a mobile or home address that a provider shares between many people.
 
 A player whose game crashed during the challenge is flagged too. They get one challenge on their next join, and passing it clears the flag.
@@ -153,6 +156,7 @@ I do not attach the database to releases: MaxMind wants old copies deleted withi
 
 - Use the address list for one address many people share.
 - Use the uuid list for a player whose address changes.
+- A uuid is not a password. The owner of any other server the player visits can see it, and someone who sends it gets the same rights here. Admin rights do not come with it: Mindustry checks a second id for those.
 - A whitelisted uuid cannot get through a block on its address, because the uuid is not known yet when the connection opens.
 - An admin on a VPN address gets the same button as anyone else. While it is open, they cannot run commands either.
 
@@ -164,7 +168,7 @@ I do not attach the database to releases: MaxMind wants old copies deleted withi
 | Too many players from one address | yes | no | no |
 | VPN, busy server, `vpnChallenge` off | yes | no | no |
 | VPN, mode `always`, `vpnChallenge` off | yes | `blockSeconds` | no |
-| VPN, attack mode | yes | `blockSeconds` | no |
+| VPN, attack mode, not an admin or trusted | yes | `blockSeconds` | no |
 | VPN player in game when attack mode starts | yes | only if a challenge was open | only if a challenge was open |
 | Blocked country | yes | `blockSeconds` | no |
 | Failed challenge, VPN address | yes | `blockSeconds` | yes |
@@ -173,7 +177,7 @@ I do not attach the database to releases: MaxMind wants old copies deleted withi
 
 A block means retries are closed before they cost anything. A busy-server kick has no block, because a full server says nothing bad about the address.
 
-Mindustry itself also refuses an address for 30 seconds after a normal kick. BlockIP switches that off for the last two rows, because a shared address should not suffer for one player.
+Mindustry itself also refuses an address for 30 seconds after a normal kick. BlockIP switches that off for its own kicks, because a shared address should not suffer for one player. Only a wrong button from a VPN address keeps it.
 
 ## What the checks cost
 

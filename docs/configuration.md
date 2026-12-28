@@ -68,7 +68,7 @@ How these work: [joining.md](joining.md#countries).
 
 | Setting | Default | Meaning |
 | :--- | :--- | :--- |
-| `blockedCountries` | empty | Two-letter ISO 3166 country codes to block, for example `["CN", "RU"]`. Write them in capitals: `"cn"` in the file matches nothing. `addcountry` does this for you. |
+| `blockedCountries` | empty | Two-letter ISO 3166 country codes to block, for example `["CN", "RU"]`. Small letters work too. |
 | `ipWhiteList` | empty | Addresses that skip the flood limit and all join checks, for example `["203.0.113.7"]`. Exact addresses only, no ranges. The vote gate and chat rules still apply to their players. |
 | `uuidWhiteList` | empty | Uuids that skip the country, VPN and players-per-address checks, raid mode, the vote gate and the chat rules. The flood limit and blocks on their address still apply. |
 | `kickText` | see above | Shown to a player from a blocked country. |
@@ -85,7 +85,7 @@ How these work: [joining.md](joining.md#hosting-and-vpn-addresses).
 | `vpnBurstSeconds` | 60 | The time in which a burst is counted, in seconds. |
 | `vpnBurstHoldMinutes` | 10 | How long attack mode lasts, in minutes. |
 | `vpnLists` | two X4BNet lists | Where the VPN list comes from: `http://`, `https://` or `file:` addresses of text files with one `a.b.c.d/nn` network per line. Text after `#` is ignored. |
-| `vpnListRefreshHours` | 24 | At server start, a saved list older than this many hours is downloaded again. |
+| `vpnListRefreshHours` | 24 | The list is downloaded again when it is older than this many hours. |
 | `vpnKickText` | see above | Shown to a player refused for a VPN or hosting address. |
 
 ## Challenge
@@ -94,7 +94,7 @@ How these work: [joining.md](joining.md#the-button-challenge).
 
 | Setting | Default | Meaning |
 | :--- | :--- | :--- |
-| `vpnChallenge` | `true` | Ask a VPN player to press a button instead of refusing them. Not used in attack mode. Flagged uuids and raid mode use the challenge even when this is `false`. |
+| `vpnChallenge` | `true` | Ask a VPN player to press a button instead of refusing them. In attack mode only admins and trusted players get the button. Flagged uuids and raid mode use the challenge even when this is `false`. |
 | `challengeSeconds` | 30 | Time to press the button. Less than 5 counts as 5. |
 | `challengePassHours` | 24 | How long a player who passed is not asked again from the same address. |
 | `challengeTitle` | see above | The title of the menu. |
@@ -111,7 +111,7 @@ How these work: [joining.md](joining.md#at-accept-connection-floods).
 | :--- | :--- | :--- |
 | `maxPlayersPerIp` | 2 | Players one address may have on the server at a time. |
 | `duplicateKickText` | see above | Shown to a player over that limit. |
-| `maxConnectionsPerIp` | 4 | Connections one address may open within `connectionWindowMs`. One more blocks it. |
+| `maxConnectionsPerIp` | 4 | Connections one address may open within `connectionWindowMs`. One more blocks it, and so do more than eight times as many in a minute. |
 | `connectionWindowMs` | 1000 | The time in which connections are counted, in milliseconds. |
 | `blockSeconds` | 60 | How long a blocked address is refused, in seconds. Used for floods, countries, refused VPN addresses and failed challenges from VPN addresses. |
 
@@ -171,7 +171,7 @@ Lines of up to three characters need twice as many senders.
 | :--- | :--- |
 | `vpnMinPlayers` | The busy-server rule is off. |
 | `vpnBurstJoins` | Attack mode is off. |
-| `vpnListRefreshHours` | The list is downloaded at every start. |
+| `vpnListRefreshHours` | The list is downloaded at every start and not again while the server runs. |
 | `challengePassHours` | A pass is not remembered. |
 | `maxPlayersPerIp` | No limit. |
 | `maxConnectionsPerIp` | The flood limit is off. Blocks for other reasons still work. |

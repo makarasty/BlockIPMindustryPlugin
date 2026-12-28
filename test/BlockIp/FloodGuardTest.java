@@ -48,6 +48,27 @@ class FloodGuardTest {
     }
 
     @Test
+    void aTrickleUnderTheWindowLimitIsBlockedToo() {
+        // 3 every 10 s window is allowed, 24 a minute is not: here 3 every 5 s with a 5 s window
+        int accepted = 0;
+        for (int i = 0; i < 36; i++)
+            if (FloodGuard.accept("1.1.1.1", i / 3 * 5_000L, 3, 5_000, BLOCK)) accepted++;
+        assertEquals(24, accepted);
+    }
+
+    @Test
+    void anIpv6HostIsOneAddressAcrossItsWholeNetwork() {
+        assertEquals("2001:db8:0:1", FloodGuard.key("2001:db8:0:1:0:0:0:5"));
+        assertEquals("1.2.3.4", FloodGuard.key("1.2.3.4"));
+        assertEquals("steam:7656", FloodGuard.key("steam:7656"));
+
+        for (int i = 0; i < 3; i++) assertTrue(connect("2001:db8:0:1:0:0:0:" + i, i));
+        assertFalse(connect("2001:db8:0:1:0:0:0:9", 3));
+        assertFalse(connect("2001:db8:0:1:a:b:c:d", 4), "the block covers it as well");
+        assertTrue(connect("2001:db8:0:2:0:0:0:1", 5), "another network");
+    }
+
+    @Test
     void aZeroLimitTurnsRateLimitingOff() {
         for (int i = 0; i < 100; i++) assertTrue(FloodGuard.accept("5.5.5.5", i, 0, WINDOW, BLOCK));
     }

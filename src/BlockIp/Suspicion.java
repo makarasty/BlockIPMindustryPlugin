@@ -42,12 +42,12 @@ final class Suspicion {
     }
 
     /**
-     * Joined over {@link Tuning.Chat#NO_SNAPSHOT_GRACE_MS} ago and its client has sent no snapshot:
-     * no game is running behind it, so its chat is a script's. A real client sends them from the
-     * moment it is in game.
+     * Its client has sent no snapshot: no game is running behind it, so its chat is a script's. A
+     * real client sends them from the moment it is in game, before its player can type. {@code
+     * snapshot}: whether the connection got one, which the session learns only at the next sample.
      */
-    static boolean headless(Session s, long now) {
-        return s != null && !s.snapshot && now - s.joined > Tuning.Chat.NO_SNAPSHOT_GRACE_MS;
+    static boolean headless(Session s, boolean snapshot) {
+        return s != null && !s.snapshot && !snapshot;
     }
 
     /**

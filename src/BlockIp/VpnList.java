@@ -44,8 +44,9 @@ final class VpnList {
     }
 
     /**
-     * Loads the cache, and downloads first when it is missing, older than {@code maxAgeMs}, or
-     * {@code force} is set. Returns at once; a load already running is not started twice.
+     * Loads the cache, then downloads when it is missing, unusable, older than {@code maxAgeMs}, or
+     * {@code force} is set. The cache first: a slow or hostile server must not keep the check off
+     * while it answers. Returns at once; a load already running is not started twice.
      */
     static void refresh(List<String> urls, Fi cache, long maxAgeMs, boolean force) {
         if (!loading.compareAndSet(false, true)) return;
@@ -57,8 +58,15 @@ final class VpnList {
                                 !cache.exists()
                                         || System.currentTimeMillis() - cache.lastModified()
                                                 > maxAgeMs;
+                        if (cache.exists()) {
+                            try {
+                                use(parse(cache));
+                            } catch (IOException e) {
+                                stale = true;
+                                Log.warn("BlockIp: ignoring the cached VPN list: @", e.toString());
+                            }
+                        }
                         if ((force || stale) && !urls.isEmpty()) download(urls, cache);
-                        if (cache.exists()) load(cache);
                     } catch (Throwable e) {
                         Log.err("BlockIp: could not load the VPN list", e);
                     } finally {
@@ -75,48 +83,72 @@ final class VpnList {
         ranges = IpRanges.EMPTY;
     }
 
-    /** Every source into a temp file, which replaces the cache only once all of them arrived. */
+    /** Every source into a temp file, which replaces the cache only once all of it is good. */
     private static void download(List<String> urls, Fi cache) {
         Fi partial = cache.sibling(cache.name() + ".part");
-        try (BufferedWriter out = new BufferedWriter(partial.writer(false, "UTF-8"))) {
-            for (String url : urls) {
-                URLConnection connection = new URL(url).openConnection();
-                connection.setConnectTimeout(Tuning.VpnList.CONNECT_TIMEOUT_MS);
-                connection.setReadTimeout(Tuning.VpnList.READ_TIMEOUT_MS);
-                connection.setRequestProperty("User-Agent", "BlockIp");
-                if (connection instanceof HttpURLConnection http
-                        && http.getResponseCode() / 100 != 2) {
-                    throw new IOException(url + " answered " + http.getResponseCode());
+        IpRanges fresh;
+        try {
+            long deadline = System.nanoTime() + Tuning.VpnList.TOTAL_TIMEOUT_MS * 1_000_000L;
+            try (BufferedWriter out = new BufferedWriter(partial.writer(false, "UTF-8"))) {
+                for (String url : urls) {
+                    out.write(fetch(url, deadline));
+                    out.newLine();
                 }
-                try (Reader in =
-                        new InputStreamReader(
-                                connection.getInputStream(), StandardCharsets.UTF_8)) {
-                    char[] buffer = new char[8192];
-                    long total = 0;
-                    for (int read; (read = in.read(buffer)) > 0; ) {
-                        total += read;
-                        if (total > maxSourceChars)
-                            throw new IOException(
-                                    url + " sent more than " + maxSourceChars + " characters");
-                        out.write(buffer, 0, read);
-                    }
-                }
-                out.newLine();
             }
+            fresh = parse(partial);
         } catch (Exception e) {
             partial.delete();
             Log.warn("BlockIp: VPN list download failed, keeping the cached copy: @", e.toString());
             return;
         }
         partial.moveTo(cache);
+        use(fresh);
     }
 
-    private static void load(Fi cache) throws IOException {
+    private static String fetch(String url, long deadline) throws IOException {
+        URLConnection connection = new URL(url).openConnection();
+        connection.setConnectTimeout(Tuning.VpnList.CONNECT_TIMEOUT_MS);
+        connection.setReadTimeout(Tuning.VpnList.READ_TIMEOUT_MS);
+        connection.setRequestProperty("User-Agent", "BlockIp");
+        if (connection instanceof HttpURLConnection http && http.getResponseCode() / 100 != 2) {
+            throw new IOException(url + " answered " + http.getResponseCode());
+        }
+        StringBuilder text = new StringBuilder();
+        try (Reader in =
+                new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8)) {
+            char[] buffer = new char[8192];
+            for (int read; (read = in.read(buffer)) > 0; ) {
+                text.append(buffer, 0, read);
+                if (text.length() > maxSourceChars)
+                    throw new IOException(
+                            url + " sent more than " + maxSourceChars + " characters");
+                if (System.nanoTime() - deadline > 0) throw new IOException(url + " is too slow");
+            }
+        }
+        // An error page answered with 200 would replace a good list. An empty list is left alone:
+        // that can be the operator's own
+        String list = text.toString();
         IpRanges.Builder builder = new IpRanges.Builder();
-        try (BufferedReader in = cache.reader(64 * 1024, "UTF-8")) {
+        if (!list.isBlank() && list.lines().filter(builder::add).findAny().isEmpty())
+            throw new IOException(url + " sent no IPv4 networks");
+        return list;
+    }
+
+    /** Refuses a list that covers too much, whoever wrote it. */
+    private static IpRanges parse(Fi file) throws IOException {
+        IpRanges.Builder builder = new IpRanges.Builder();
+        try (BufferedReader in = file.reader(64 * 1024, "UTF-8")) {
             for (String line = in.readLine(); line != null; line = in.readLine()) builder.add(line);
         }
-        ranges = builder.build();
-        Log.info("BlockIp: VPN list holds @ ranges", ranges.size());
+        IpRanges parsed = builder.build();
+        if (parsed.share() > Tuning.VpnList.MAX_SHARE)
+            throw new IOException(
+                    "the list covers " + Math.round(parsed.share() * 100) + "% of all addresses");
+        return parsed;
+    }
+
+    private static void use(IpRanges parsed) {
+        ranges = parsed;
+        Log.info("BlockIp: VPN list holds @ ranges", parsed.size());
     }
 }

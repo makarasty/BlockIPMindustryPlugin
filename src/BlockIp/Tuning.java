@@ -280,12 +280,6 @@ final class Tuning {
     static final class Chat {
         private Chat() {}
 
-        /**
-         * Chat from a client that has sent no snapshot this long after joining is dropped (a
-         * headless bot); in ms.
-         */
-        static final long NO_SNAPSHOT_GRACE_MS = 5_000L;
-
         /** A line of up to this many characters ("gg", "da", "+") is a short line. */
         static final int SHORT_LINE_MAX_LENGTH = 3;
 
@@ -331,6 +325,26 @@ final class Tuning {
          * connectionWindowMs says.
          */
         static final int MIN_SWEEP_INTERVAL_MS = 1_000;
+
+        /**
+         * A second, longer window: connections opened just under the per-window limit and never
+         * finished stay in arc's memory until the client closes them, so a steady trickle is cut
+         * off too. In ms.
+         */
+        static final long LONG_WINDOW_MS = 60_000L;
+
+        /** Connections allowed per long window, as a multiple of maxConnectionsPerIp. */
+        static final int LONG_WINDOW_FACTOR = 8;
+
+        /**
+         * Open connections from one address that have not sent their connect packet yet, at most. A
+         * game client sends it at once; vanilla counts idle ones toward the player limit, so
+         * without this one address fills the server.
+         */
+        static final int MAX_IDLE = 4;
+
+        /** A connection that has not sent its connect packet after this long is closed; in ms. */
+        static final long IDLE_MS = 15_000L;
     }
 
     /** The trust store (see {@link TrustStore}). */
@@ -376,5 +390,14 @@ final class Tuning {
 
         /** Time allowed to read from a list source, in ms. */
         static final int READ_TIMEOUT_MS = 30_000;
+
+        /** For all sources together: the read timeout alone lets one byte every 29 s go on. */
+        static final long TOTAL_TIMEOUT_MS = 120_000L;
+
+        /**
+         * A list covering more of IPv4 than this is broken or hostile (0.0.0.0/0 makes everyone a
+         * VPN) and is refused. The default lists cover about a tenth (2026-12-28).
+         */
+        static final double MAX_SHARE = 0.25;
     }
 }

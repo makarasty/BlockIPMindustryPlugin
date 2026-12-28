@@ -26,14 +26,13 @@ class SuspicionTest {
     }
 
     @Test
-    void chatIsAScriptsOnlyFromAClientWithNoSnapshotPastTheGrace() {
+    void chatIsAScriptsOnlyFromAClientWithNoSnapshot() {
         Session s = new Session("u", "1.1.1.1", "player", NOW, 0, false, false);
-        assertFalse(Suspicion.headless(null, NOW));
-        assertFalse(
-                Suspicion.headless(s, NOW + Tuning.Chat.NO_SNAPSHOT_GRACE_MS), "still loading in");
-        assertTrue(Suspicion.headless(s, NOW + Tuning.Chat.NO_SNAPSHOT_GRACE_MS + 1));
+        assertFalse(Suspicion.headless(null, false));
+        assertTrue(Suspicion.headless(s, false), "from the first line on");
+        assertFalse(Suspicion.headless(s, true), "the connection got one, not sampled yet");
         s.sample(7, 0, 0, 3f, 1, NOW + 2_000);
-        assertFalse(Suspicion.headless(s, NOW + 60_000), "a snapshot came");
+        assertFalse(Suspicion.headless(s, false), "a snapshot came");
     }
 
     /**

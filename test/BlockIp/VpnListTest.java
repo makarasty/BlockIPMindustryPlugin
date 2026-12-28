@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import arc.files.Fi;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -64,6 +67,40 @@ class VpnListTest {
 
         assertTrue(VpnList.contains("6.6.6.6"));
         assertFalse(VpnList.contains("1.1.1.1"));
+    }
+
+    @Test
+    void aListThatIsNoListOrCoversEveryoneIsRefusedAndTheCacheKept(@TempDir Path dir)
+            throws Exception {
+        for (String bad : List.of("<html>Sign in to continue</html>", "1.0.0.0/24\n0.0.0.0/0\n")) {
+            Fi cache = new Fi(dir.resolve("vpn-ipv4.txt").toFile());
+            cache.writeString("6.6.6.0/24\n");
+            Path source = Files.writeString(dir.resolve("bad.txt"), bad);
+
+            VpnList.refresh(List.of(source.toUri().toString()), cache, 0L, true);
+            await();
+
+            assertTrue(VpnList.contains("6.6.6.6"), bad);
+            assertFalse(VpnList.contains("9.9.9.9"), bad);
+            assertEquals("6.6.6.0/24\n", cache.readString());
+        }
+    }
+
+    @Test
+    void theCacheIsInUseWhileASlowServerAnswers(@TempDir Path dir) throws Exception {
+        Fi cache = new Fi(dir.resolve("vpn-ipv4.txt").toFile());
+        cache.writeString("8.8.4.0/24\n");
+        try (ServerSocket silent = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            VpnList.refresh(
+                    List.of("http://127.0.0.1:" + silent.getLocalPort() + "/"), cache, 0L, true);
+            // Connected, so the download has begun, and it gets no answer
+            try (Socket client = silent.accept()) {
+                assertTrue(client.isConnected() && VpnList.isLoading());
+                assertTrue(VpnList.contains("8.8.4.4"));
+            }
+        }
+        await();
+        assertTrue(VpnList.contains("8.8.4.4"));
     }
 
     @Test

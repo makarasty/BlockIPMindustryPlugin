@@ -61,6 +61,13 @@ class ConfigDataTest {
     }
 
     @Test
+    void countryCodesWrittenInSmallLettersStillCount() {
+        assertEquals(
+                java.util.Set.of("CN", "DE"),
+                read("{\"blockedCountries\":[\"cn\",\" de \"]}").blockedCountries);
+    }
+
+    @Test
     void nullVoteSettingsTakeTheDefaults() {
         ConfigManager.ConfigData defaults = new ConfigManager.ConfigData();
         ConfigManager.ConfigData data =

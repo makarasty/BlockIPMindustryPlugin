@@ -93,7 +93,7 @@ public class BlockPlugin extends Plugin {
      */
     private long trustSince;
 
-    private int minutesSinceSave;
+    private int minutesSinceSave, minutesSinceVpnList;
 
     /** Passed a challenge since this raid started: not asked again during it. */
     private final HashSet<String> passedThisRaid = new HashSet<>();
@@ -238,6 +238,13 @@ public class BlockPlugin extends Plugin {
                 action -> {
                     if (action.player == null || action.type == ActionType.respawn) return true;
                     if (challenge.isPending(action.player.uuid())) return false;
+                    // A map ping carries text past the chat filter. Compared by name: build 149
+                    // has none
+                    if (action.type.name().equals("pingLocation")
+                            && !action.player.admin
+                            && !Suspicion.playing(sessions.get(action.player.uuid()))
+                            && lowTrust(action.player.uuid(), ConfigManager.settings()))
+                        return false;
                     if (action.tile != null && WORLD_ACTIONS.contains(action.type)) {
                         Session session = sessions.get(action.player.uuid());
                         if (session != null) session.action(action.tile.pos());
@@ -268,7 +275,9 @@ public class BlockPlugin extends Plugin {
         if (config.maxPlayersPerIp > 0
                 && sameAddress(Vars.net.getConnections(), event.connection)
                         >= config.maxPlayersPerIp) {
-            event.connection.kick(Texts.local(config.duplicateKickText, event.packet.locale));
+            // 0: with vanilla's 30 s hold on the address, one extra player keeps everyone behind it
+            // out
+            event.connection.kick(Texts.local(config.duplicateKickText, event.packet.locale), 0);
             kickedDuplicate++;
             return;
         }
@@ -295,14 +304,18 @@ public class BlockPlugin extends Plugin {
             if (!passed || vpnGuard.underAttack(now)) {
                 VpnGuard.Reason why = vpnGuard.check(config, ip, now, Groups.player.size());
                 if (vpnGuard.attackStarted()) onVpnAttack(config, now);
-                if (why != null && why != VpnGuard.Reason.attack && config.vpnChallenge) {
+                // In attack mode too for an admin or a trusted player: eight bare connect packets
+                // start it, which must not shut the regulars out
+                if (why != null
+                        && (why != VpnGuard.Reason.attack || !untrusted)
+                        && config.vpnChallenge) {
                     // Let in, and asked once joined
                     vpnChallenge = true;
                 } else if (why == VpnGuard.Reason.busy) {
                     // The server being full says nothing about this address: no block, it may retry
                     // once a slot frees
                     kickedVpn++;
-                    event.connection.kick(Texts.local(config.vpnKickText, event.packet.locale));
+                    event.connection.kick(Texts.local(config.vpnKickText, event.packet.locale), 0);
                     return;
                 } else if (why != null) {
                     kickedVpn++;
@@ -337,14 +350,39 @@ public class BlockPlugin extends Plugin {
      */
     static int sameAddress(Iterable<NetConnection> connections, NetConnection connection) {
         int count = 0;
+        String address = FloodGuard.key(connection.address);
         for (NetConnection con : connections) {
             if (con != connection
                     && con.hasBegunConnecting
                     && !con.kicked
                     && con.isConnected()
-                    && connection.address.equals(con.address)) count++;
+                    && address.equals(FloodGuard.key(con.address))) count++;
         }
         return count;
+    }
+
+    /**
+     * Open connections from {@code address} that sent no connect packet yet. Read from the network
+     * thread as well, for a count that may be one behind.
+     */
+    static int idle(Iterable<? extends NetConnection> connections, String address) {
+        int count = 0;
+        String key = FloodGuard.key(address);
+        for (NetConnection con : connections) {
+            if (!con.hasBegunConnecting
+                    && !con.kicked
+                    && con.isConnected()
+                    && key.equals(FloodGuard.key(con.address))) count++;
+        }
+        return count;
+    }
+
+    /** Closes connections that never sent their connect packet: each holds a player slot. */
+    static void closeIdle(Iterable<? extends NetConnection> connections, long now) {
+        for (NetConnection con : connections) {
+            if (!con.hasBegunConnecting && now - con.connectTime > Tuning.FloodGuard.IDLE_MS)
+                con.close();
+        }
     }
 
     /**
@@ -402,6 +440,7 @@ public class BlockPlugin extends Plugin {
         // extended, with no sweep
         if (raid.ended(now)) onRaidEnd();
         long window = config.raidJoinSeconds * 1000L;
+        address = FloodGuard.key(address);
         // A chorus raid that a burst now joins: votes close to all but trusted players from here on
         boolean open = raid.active(now) && !raid.votesLocked(now);
         if (raid.join(address, fingerprint, name, now, config.raidJoins, window, holdMs(config)))
@@ -437,7 +476,8 @@ public class BlockPlugin extends Plugin {
     private static void refuse(
             ConnectPacketEvent event, ConfigManager.ConfigData config, String reason, String kind) {
         String ip = event.connection.address;
-        event.connection.kick(Texts.local(reason, event.packet.locale));
+        // 0: the block below is the hold, for as long as the config says
+        event.connection.kick(Texts.local(reason, event.packet.locale), 0);
         FloodGuard.block(ip, System.currentTimeMillis() + config.blockSeconds * 1000L);
         Log.info("BlockIp: kicked @ (@), blocked for @s", ip, kind, config.blockSeconds);
     }
@@ -456,6 +496,8 @@ public class BlockPlugin extends Plugin {
                                 && VpnList.contains(p.ip())
                                 && !ConfigManager.isUuidWhitelisted(p.uuid())
                                 && !ConfigManager.isIpWhitelisted(p.ip())
+                                && !p.admin
+                                && !trusted(p.uuid(), config)
                                 && !challenge.hasPassed(p.uuid(), p.ip(), now),
                 p -> {
                     p.kick(Texts.local(config.vpnKickText, p.locale));
@@ -493,6 +535,10 @@ public class BlockPlugin extends Plugin {
                             config.maxConnectionsPerIp,
                             config.connectionWindowMs,
                             config.blockSeconds * 1000L)) return false;
+                    if (idle(Vars.net.getConnections(), address) >= Tuning.FloodGuard.MAX_IDLE) {
+                        FloodGuard.refused.incrementAndGet();
+                        return false;
+                    }
                 }
             } catch (Throwable e) {
                 // Arc's accept loop catches only IOException: anything else escaping here would
@@ -550,7 +596,9 @@ public class BlockPlugin extends Plugin {
         NetConnection connection = (NetConnection) c;
         ConfigManager.ConfigData config = ConfigManager.settings();
         challengesFailed++;
-        trust.flag(uuid);
+        // It never joined, so it may be a stranger sending a regular's uuid: that costs the regular
+        // nothing
+        if (trust.minutes(uuid) < config.voteMinActiveMinutes) trust.flag(uuid);
         if (connection.isConnected())
             connection.kick(Texts.local(config.challengeFailText, localeOf(connection)), 0);
         // Raid mode challenges residential and mobile addresses too, where one newcomer closing the
@@ -678,6 +726,7 @@ public class BlockPlugin extends Plugin {
         long now = Time.millis();
         observeVotes();
         dropNeverJoined(now);
+        closeIdle(Vars.net.getConnections(), now);
         Groups.player.each(
                 player -> {
                     Session session = sessions.get(player.uuid());
@@ -1163,7 +1212,9 @@ public class BlockPlugin extends Plugin {
         long now = Time.millis();
         // Dropped silently, like a flood. Commands do not come through here; the vote gate asks for
         // a snapshot itself
-        if (Suspicion.headless(sessions.get(uuid), now) && !ConfigManager.isUuidWhitelisted(uuid)) {
+        boolean snapshot = player.con == null || player.con.lastReceivedClientTime > 0;
+        if (Suspicion.headless(sessions.get(uuid), snapshot)
+                && !ConfigManager.isUuidWhitelisted(uuid)) {
             chatHeadless++;
             return null;
         }
@@ -1449,6 +1500,13 @@ public class BlockPlugin extends Plugin {
         if (++minutesSinceSave >= Tuning.Timers.SAVE_MINUTES) {
             minutesSinceSave = 0;
             saveTrust();
+        }
+
+        // A server that runs for months would otherwise check against the list it started with
+        int refreshHours = ConfigManager.settings().vpnListRefreshHours;
+        if (refreshHours > 0 && ++minutesSinceVpnList >= refreshHours * 60) {
+            minutesSinceVpnList = 0;
+            refreshVpnList(true);
         }
 
         // A challenge for someone who never finished joining is dropped after a few minutes

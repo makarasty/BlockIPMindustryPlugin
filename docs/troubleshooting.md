@@ -87,19 +87,16 @@ The log says `MaxMind DB file not found at: ...` and `blockipstats` says `GeoIP 
 
 If the file is there and `blockipreload` prints `Error reloading config` with `InvalidDatabaseException`, the file is damaged or is not a MaxMind database. Your settings are loaded, but the VPN list was not refreshed. Replace the file and reload again.
 
-If the database is loaded and one country still gets in, check that its code in `blockedCountries` is in capitals.
-
 ## VPN list download failed
 
 The log says `BlockIp: VPN list download failed, keeping the cached copy` and the cause.
 
 - If an older copy exists, it stays in use and nothing else changes.
 - If this was the first download, there is no list and no address counts as a VPN. `blockipstats` then shows `0 ranges`.
-- BlockIP does not try again by itself. Run `blockipreload` when the network works, or restart the server.
+- BlockIP tries again after `vpnListRefreshHours` (24). To try sooner, run `blockipreload` when the network works, or restart the server.
 - If the server cannot reach GitHub, download the lists elsewhere and point `vpnLists` to the files with `file:` addresses.
-- `VPN list holds 0 ranges` after a download means the source answered with something that is not a list. Check the addresses in `vpnLists` and reload.
-
-A server that runs for weeks keeps the list from its last start. Run `blockipreload` now and then to refresh it.
+- `sent no IPv4 networks` means the source answered with something that is not a list. Check the addresses in `vpnLists` and reload.
+- `the list covers <n>% of all addresses` means the list is broken: more than a quarter of all addresses would count as a VPN.
 
 ## Changes to config.json do nothing
 
@@ -116,7 +113,7 @@ If `config.json` cannot be read, for example because of a missing bracket or a w
 
 To get your settings back, fix the mistake in the backup, copy it over `config.json` and run `blockipreload`. Until then the whitelists and blocked countries are empty.
 
-A completely empty `config.json` is different: no backup is made, and the log shows a `NullPointerException`. Delete the empty file and reload to get a new one with the defaults.
+A completely empty `config.json` is handled the same way.
 
 ## Trust is gone after a restart
 
@@ -128,7 +125,7 @@ To restore it, stop the server, repair the copy or take one from your own backup
 
 - Country blocking works for IPv6.
 - The VPN list has IPv4 networks only, so IPv6 addresses are never treated as a VPN.
-- The flood and player limits work for each exact IPv6 address.
+- The flood and player limits count a whole /64 network as one address.
 - `addwhitelist` accepts IPv4 only. Add an IPv6 address to `ipWhiteList` in `config.json` by hand and run `blockipreload`.
 - Write an IPv6 address exactly as the server log shows it. The server writes all eight groups and does not shorten zeros to `::`, and a shortened address does not match.
 
@@ -167,7 +164,7 @@ Single challenge failures and single refused votes have no line of their own, on
 | `BlockIp: could not load the VPN list` | The saved list could not be read | Run `blockipreload` |
 | `Failed to parse config, creating backup and resetting` | `config.json` is broken | See [above](#my-settings-are-gone-configjson-was-reset) |
 | `Failed to save config` | `config.json` could not be written | Check disk space and file permissions |
-| `BlockIp: Critical error loading config`, `Error reloading config` | Something else went wrong while loading. The cause follows | Often a damaged `ip.mmdb` or an empty `config.json` |
+| `BlockIp: Critical error loading config`, `Error reloading config` | Something else went wrong while loading. The cause follows | Often a damaged `ip.mmdb` |
 | `BlockIp: the trust file did not read back ...` | Trust was reset | See [above](#trust-is-gone-after-a-restart) |
 | `BlockIp: could not save the trust file` | Trust could not be written. It is tried again at the next save | Check disk space and file permissions |
 | `BlockIp: connect filter failed, letting <address> through` | The flood check had an error, so the connection was let in | Report it with the full log |

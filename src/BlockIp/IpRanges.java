@@ -24,6 +24,13 @@ final class IpRanges {
         return starts.length;
     }
 
+    /** The part of all IPv4 addresses these ranges cover, 0 to 1. */
+    double share() {
+        long addresses = 0;
+        for (int i = 0; i < starts.length; i++) addresses += (long) ends[i] - starts[i] + 1;
+        return addresses / (double) (1L << 32);
+    }
+
     /** {@code ip} is the address's 32 bits, as {@link #parseIpv4} returns them. */
     boolean contains(int ip) {
         int key = ip ^ Integer.MIN_VALUE;

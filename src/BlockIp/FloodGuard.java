@@ -22,7 +22,7 @@ final class FloodGuard {
      */
     private static final ConcurrentHashMap<String, Long> blocked = new ConcurrentHashMap<>();
 
-    /** address -> its current window. Network thread only. */
+    /** address -> its current windows. Network thread only. */
     private static final HashMap<String, Window> windows = new HashMap<>();
 
     private static long nextSweep;
@@ -31,17 +31,32 @@ final class FloodGuard {
     static final AtomicInteger refused = new AtomicInteger();
 
     private static final class Window {
-        long start;
-        int count;
+        long start, longStart;
+        int count, longCount;
     }
 
     private FloodGuard() {}
+
+    /**
+     * What limits are counted by: an IPv4 address as it is, an IPv6 one by its first four groups. A
+     * single host usually owns a whole /64, so by exact address it would never meet a limit. Java
+     * writes IPv6 out in full, without "::", so the fourth colon ends the /64.
+     */
+    static String key(String address) {
+        int at = -1;
+        for (int i = 0; i < 4; i++) {
+            at = address.indexOf(':', at + 1);
+            if (at < 0) return address;
+        }
+        return address.substring(0, at);
+    }
 
     /**
      * @param maxPerWindow connections one address may open per window; 0 or less turns rate
      *     limiting off
      */
     static boolean accept(String address, long now, int maxPerWindow, long windowMs, long blockMs) {
+        address = key(address);
         Long until = blocked.get(address);
         if (until != null) {
             if (now < until) {
@@ -60,21 +75,28 @@ final class FloodGuard {
             // Checked here too: thousands of new addresses can arrive between two sweeps
             if (windows.size() >= MAX_TRACKED) sweep(now, windowMs);
             window = new Window();
-            window.start = now;
+            window.start = window.longStart = now;
             windows.put(address, window);
-        } else if (now - window.start >= windowMs) {
+        }
+        if (now - window.start >= windowMs) {
             window.start = now;
             window.count = 0;
         }
-        if (++window.count <= maxPerWindow) return true;
+        if (now - window.longStart >= Tuning.FloodGuard.LONG_WINDOW_MS) {
+            window.longStart = now;
+            window.longCount = 0;
+        }
+        long longLimit = (long) maxPerWindow * Tuning.FloodGuard.LONG_WINDOW_FACTOR;
+        boolean burst = ++window.count > maxPerWindow;
+        if (++window.longCount <= longLimit && !burst) return true;
 
         windows.remove(address);
         if (block(address, now + blockMs)) {
             Log.info(
                     "BlockIp: @ opened more than @ connections in @s, blocked for @s",
                     address,
-                    maxPerWindow,
-                    windowMs / 1000,
+                    burst ? maxPerWindow : longLimit,
+                    (burst ? windowMs : Tuning.FloodGuard.LONG_WINDOW_MS) / 1000,
                     blockMs / 1000);
         }
         refused.incrementAndGet();
@@ -86,6 +108,7 @@ final class FloodGuard {
      * or the list is full.
      */
     static boolean block(String address, long until) {
+        address = key(address);
         if (blocked.size() >= Tuning.FloodGuard.MAX_BLOCKED && !blocked.containsKey(address))
             return false;
         Long previous = blocked.put(address, until);
@@ -102,7 +125,8 @@ final class FloodGuard {
 
     private static void sweep(long now, long windowMs) {
         nextSweep = now + Math.max(windowMs, Tuning.FloodGuard.MIN_SWEEP_INTERVAL_MS);
-        windows.values().removeIf(window -> now - window.start >= windowMs);
+        long keep = Math.max(windowMs, Tuning.FloodGuard.LONG_WINDOW_MS);
+        windows.values().removeIf(window -> now - window.longStart >= keep);
         if (windows.size() >= MAX_TRACKED) windows.clear();
         for (Iterator<Map.Entry<String, Long>> it = blocked.entrySet().iterator(); it.hasNext(); ) {
             if (it.next().getValue() <= now) it.remove();

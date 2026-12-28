@@ -16,6 +16,7 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -210,6 +211,10 @@ public class ConfigManager {
             if (raidMoveText == null) raidMoveText = defaults.raidMoveText;
             voteCommands.removeIf(name -> name == null);
             blockedCountries.remove(null);
+            // Written by hand as "cn", a country would never match and nothing would say so
+            List<String> codes = List.copyOf(blockedCountries);
+            blockedCountries.clear();
+            for (String code : codes) blockedCountries.add(code.trim().toUpperCase(Locale.ROOT));
             ipWhiteList.remove(null);
             uuidWhiteList.remove(null);
             vpnLists.removeIf(url -> url == null);
@@ -226,6 +231,7 @@ public class ConfigManager {
         if (CONFIG_FILE.exists()) {
             try {
                 JsonValue root = new JsonReader().parse(CONFIG_FILE);
+                if (root == null) throw new SerializationException("config.json is empty");
                 ConfigData loaded = json.readValue(ConfigData.class, root);
                 loaded.repairNulls();
                 publish(loaded);

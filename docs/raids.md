@@ -183,4 +183,4 @@ What counts as the same line:
 
 ## Chat from clients with no game behind them
 
-A real game client sends snapshots from the moment it is in game. If a client has sent none more than 5 seconds after joining, its chat lines are dropped without a message. This covers team chat but not commands. The [vote gate](votes.md) refuses such a client's votes. Admins and whitelisted uuids are not affected.
+A real game client sends snapshots from the moment it is in game. Until a client has sent one, its chat lines are dropped without a message. This covers team chat but not commands. A newcomer who has not walked five tiles yet cannot put pings with text on the map either. The [vote gate](votes.md) refuses such a client's votes. Admins and whitelisted uuids are not affected.
