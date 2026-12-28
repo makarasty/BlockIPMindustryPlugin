@@ -1,0 +1,104 @@
+{
+  "about": "Name, the real check menu and the gates in one card; the game's yellow for players, red for bots.",
+  "display": "Barlow",
+  "body": "Barlow",
+  "fonts": [
+    {
+      "family": "Barlow",
+      "file": "@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-400-normal.woff",
+      "weight": 400
+    },
+    {
+      "family": "Barlow",
+      "file": "@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-600-normal.woff",
+      "weight": 600
+    },
+    {
+      "family": "Barlow",
+      "file": "@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-700-normal.woff",
+      "weight": 700
+    },
+    {
+      "family": "Barlow",
+      "file": "@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-800-normal.woff",
+      "weight": 800
+    },
+    {
+      "family": "Mono",
+      "file": "@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff",
+      "weight": 400
+    },
+    {
+      "family": "Mono",
+      "file": "@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff",
+      "weight": 700
+    }
+  ],
+  "vars": {
+    "pad": "0px",
+    "font-mono": "Mono"
+  },
+  "light": {
+    "bg": "#ffffff",
+    "surface": "#f6f4ee",
+    "fg": "#1c1c22",
+    "muted": "#5d5b55",
+    "line": "#d9d4c6",
+    "accent": "#8a5a00",
+    "mark": "#e0a63c",
+    "bad": "#b3261e",
+    "onAccent": "#ffffff",
+    "term": "#17191f",
+    "termFg": "#ededea",
+    "termMuted": "#a3a39c",
+    "termWarn": "#ffd37f"
+  },
+  "dark": {
+    "bg": "#0d1117",
+    "surface": "#17191f",
+    "fg": "#f2f1ec",
+    "muted": "#a9a79f",
+    "line": "#363840",
+    "accent": "#ffd37f",
+    "mark": "#ffd37f",
+    "bad": "#ff8a80",
+    "onAccent": "#1c1c22",
+    "term": "#17191f",
+    "termFg": "#ededea",
+    "termMuted": "#a3a39c",
+    "termWarn": "#ffd37f"
+  },
+  "images": {
+    "check": "art/check.jpg"
+  },
+  "contrast": [
+    [
+      "fg",
+      "bg"
+    ],
+    [
+      "muted",
+      "bg"
+    ],
+    [
+      "fg",
+      "surface"
+    ],
+    [
+      "muted",
+      "surface"
+    ],
+    [
+      "termFg",
+      "term"
+    ],
+    [
+      "termMuted",
+      "term"
+    ],
+    [
+      "termWarn",
+      "term"
+    ]
+  ]
+}

@@ -1,0 +1,452 @@
+{
+ "name": "BlockIP",
+ "style": "style",
+ "cards": [
+  "hero",
+  "join",
+  "raid",
+  "console"
+ ],
+ "hero": {
+  "lead": "Bots stay out. Players stay in.",
+  "note": "Anti-raid plugin for Mindustry servers",
+  "gates": [
+   {
+    "rows": [
+     {
+      "c": [
+       {
+        "k": "b"
+       },
+       {
+        "k": "b"
+       },
+       {
+        "k": "b"
+       },
+       {
+        "k": "b"
+       },
+       {
+        "k": "b"
+       }
+      ]
+     },
+     {
+      "c": [
+       {
+        "k": "b"
+       },
+       {
+        "k": "p"
+       },
+       {
+        "k": "b"
+       },
+       {
+        "k": "b"
+       },
+       {
+        "k": "b"
+       }
+      ]
+     },
+     {
+      "c": [
+       {
+        "k": "b"
+       },
+       {
+        "k": "b"
+       },
+       {
+        "k": "b"
+       },
+       {
+        "k": "b"
+       },
+       {
+        "k": "b"
+       }
+      ]
+     },
+     {
+      "c": [
+       {
+        "k": "b"
+       },
+       {
+        "k": "b"
+       },
+       {
+        "k": "b"
+       },
+       {
+        "k": "p"
+       },
+       {
+        "k": "b"
+       }
+      ]
+     }
+    ],
+    "t": "Flood limit",
+    "s": "too many at once"
+   },
+   {
+    "rows": [
+     {
+      "c": [
+       {
+        "k": "b"
+       },
+       {
+        "k": "e"
+       },
+       {
+        "k": "b"
+       },
+       {
+        "k": "b"
+       },
+       {
+        "k": "e"
+       }
+      ]
+     },
+     {
+      "c": [
+       {
+        "k": "b"
+       },
+       {
+        "k": "p"
+       },
+       {
+        "k": "e"
+       },
+       {
+        "k": "b"
+       },
+       {
+        "k": "b"
+       }
+      ]
+     },
+     {
+      "c": [
+       {
+        "k": "e"
+       },
+       {
+        "k": "b"
+       },
+       {
+        "k": "b"
+       },
+       {
+        "k": "e"
+       },
+       {
+        "k": "b"
+       }
+      ]
+     },
+     {
+      "c": [
+       {
+        "k": "b"
+       },
+       {
+        "k": "e"
+       },
+       {
+        "k": "e"
+       },
+       {
+        "k": "p"
+       },
+       {
+        "k": "b"
+       }
+      ]
+     }
+    ],
+    "t": "VPN check",
+    "s": "press the word"
+   },
+   {
+    "rows": [
+     {
+      "c": [
+       {
+        "k": "e"
+       },
+       {
+        "k": "e"
+       },
+       {
+        "k": "b"
+       },
+       {
+        "k": "e"
+       },
+       {
+        "k": "e"
+       }
+      ]
+     },
+     {
+      "c": [
+       {
+        "k": "e"
+       },
+       {
+        "k": "p"
+       },
+       {
+        "k": "e"
+       },
+       {
+        "k": "e"
+       },
+       {
+        "k": "b"
+       }
+      ]
+     },
+     {
+      "c": [
+       {
+        "k": "b"
+       },
+       {
+        "k": "e"
+       },
+       {
+        "k": "e"
+       },
+       {
+        "k": "e"
+       },
+       {
+        "k": "e"
+       }
+      ]
+     },
+     {
+      "c": [
+       {
+        "k": "e"
+       },
+       {
+        "k": "e"
+       },
+       {
+        "k": "b"
+       },
+       {
+        "k": "p"
+       },
+       {
+        "k": "e"
+       }
+      ]
+     }
+    ],
+    "t": "Raid mode",
+    "s": "walk, then press"
+   },
+   {
+    "rows": [
+     {
+      "c": [
+       {
+        "k": "e"
+       },
+       {
+        "k": "e"
+       },
+       {
+        "k": "e"
+       },
+       {
+        "k": "e"
+       },
+       {
+        "k": "e"
+       }
+      ]
+     },
+     {
+      "c": [
+       {
+        "k": "e"
+       },
+       {
+        "k": "p"
+       },
+       {
+        "k": "e"
+       },
+       {
+        "k": "e"
+       },
+       {
+        "k": "e"
+       }
+      ]
+     },
+     {
+      "c": [
+       {
+        "k": "e"
+       },
+       {
+        "k": "e"
+       },
+       {
+        "k": "e"
+       },
+       {
+        "k": "e"
+       },
+       {
+        "k": "e"
+       }
+      ]
+     },
+     {
+      "c": [
+       {
+        "k": "e"
+       },
+       {
+        "k": "e"
+       },
+       {
+        "k": "e"
+       },
+       {
+        "k": "p"
+       },
+       {
+        "k": "e"
+       }
+      ]
+     }
+    ],
+    "t": "Your server",
+    "s": "people who play"
+   }
+  ]
+ },
+ "join": {
+  "steps": [
+   {
+    "when": "connects",
+    "t": "Flood limit",
+    "s": "blocked or too many: closed",
+    "k": "ok"
+   },
+   {
+    "when": "asks to join",
+    "t": "Same address",
+    "s": "third player: kicked",
+    "k": "ok"
+   },
+   {
+    "when": "asks to join",
+    "t": "VPN list",
+    "s": "busy server: gets a button",
+    "k": "ok"
+   },
+   {
+    "when": "asks to join",
+    "t": "Country",
+    "s": "on your list: kicked",
+    "k": "ok"
+   },
+   {
+    "when": "in game",
+    "t": "Plays",
+    "s": "can vote after 10 minutes of play",
+    "k": "ok"
+   }
+  ]
+ },
+ "raid": {
+  "steps": [
+   {
+    "when": "30 seconds",
+    "t": "Bots pour in",
+    "s": "6 look-alike joins",
+    "k": "no"
+   },
+   {
+    "when": "at once",
+    "t": "Raid mode on",
+    "s": "newcomers cannot chat, build or vote",
+    "k": "ok"
+   },
+   {
+    "when": "each newcomer",
+    "t": "Walk and press",
+    "s": "passed: plays on",
+    "k": "ok"
+   },
+   {
+    "when": "90 seconds",
+    "t": "No answer",
+    "s": "kicked and flagged",
+    "k": "no"
+   },
+   {
+    "when": "10 minutes calm",
+    "t": "Raid mode off",
+    "s": "all back to normal",
+    "k": "ok"
+   }
+  ]
+ },
+ "console": {
+  "lines": [
+   {
+    "k": "wr",
+    "t": "BlockIp: raid mode on (join burst) for 10 min: low-trust joins"
+   },
+   {
+    "k": "wr",
+    "t": "are challenged and only trusted players vote; challenged 6 in game"
+   },
+   {
+    "k": "cm",
+    "t": "> blockipstats"
+   },
+   {
+    "t": "BlockIp: raid mode on (join burst, trusted-only votes, 10 min left),",
+    "k": "o"
+   },
+   {
+    "t": "2 trust records (19 flagged), 12 challenges waiting, 13 players tracked",
+    "k": "o"
+   },
+   {
+    "k": "cm",
+    "t": "> blockipinfo vx924"
+   },
+   {
+    "k": "o",
+    "t": "BlockIp: suspicion 65 (+25 no active time, +15 joined in a burst,"
+   },
+   {
+    "k": "o",
+    "t": "+10 11 look-alike names, +10 11 identical clients, +5 bot-like name),"
+   },
+   {
+    "k": "o",
+    "t": "vote: refused, challenge pending"
+   }
+  ]
+ }
+}
