@@ -207,10 +207,10 @@ public class BlockPlugin extends Plugin {
                                     Vars.netServer.clientCommands.getCommandList(),
                                     ConfigManager.settings())) guardCommands();
                 });
-        // Essentials' protect module sets its own filter, without chaining, on every map load. A
-        // frame later,
+        // Another plugin may set its own filter, without chaining, on a map load. A frame later,
         // after every handler of this event has run, take the slot back with theirs chained behind
-        // ours.
+        // ours. Essentials is not one: until 2026-12-30 it set a filter on each map load, but on a
+        // new network provider and not on the one the server listens with.
         Events.on(
                 WorldLoadEndEvent.class,
                 event -> {
@@ -514,8 +514,7 @@ public class BlockPlugin extends Plugin {
 
     /**
      * The connect filter: flood limits and blocks, by address, on arc's network thread. It keeps
-     * the filter it found and asks it second, so another plugin's filter (Essentials' protect
-     * module sets one) still applies.
+     * the filter it found and asks it second, so another plugin's filter still applies.
      */
     private static final class Filter implements ServerConnectFilter {
         final ServerConnectFilter previous;

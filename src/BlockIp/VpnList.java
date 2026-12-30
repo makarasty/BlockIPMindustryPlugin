@@ -14,6 +14,7 @@ import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Hosting and VPN networks, held as {@link IpRanges}.
@@ -33,6 +34,11 @@ final class VpnList {
     private static volatile IpRanges ranges = IpRanges.EMPTY;
     private static final AtomicBoolean loading = new AtomicBoolean();
 
+    /**
+     * The latest request not begun yet: it waits for the one that runs, and replaces older ones.
+     */
+    private static final AtomicReference<Runnable> next = new AtomicReference<>();
+
     private VpnList() {}
 
     static boolean contains(String address) {
@@ -46,41 +52,53 @@ final class VpnList {
     /**
      * Loads the cache, then downloads when it is missing, unusable, older than {@code maxAgeMs}, or
      * {@code force} is set. The cache first: a slow or hostile server must not keep the check off
-     * while it answers. Returns at once; a load already running is not started twice.
+     * while it answers. Returns at once; during a load it runs after that one, which may be reading
+     * lists the config no longer names.
      */
     static void refresh(List<String> urls, Fi cache, long maxAgeMs, boolean force) {
-        if (!loading.compareAndSet(false, true)) return;
-        Threads.daemon(
-                "BlockIp-vpn-list",
-                () -> {
-                    try {
-                        boolean stale =
-                                !cache.exists()
-                                        || System.currentTimeMillis() - cache.lastModified()
-                                                > maxAgeMs;
-                        if (cache.exists()) {
-                            try {
-                                use(parse(cache));
-                            } catch (IOException e) {
-                                stale = true;
-                                Log.warn("BlockIp: ignoring the cached VPN list: @", e.toString());
-                            }
-                        }
-                        if ((force || stale) && !urls.isEmpty()) download(urls, cache);
-                    } catch (Throwable e) {
-                        Log.err("BlockIp: could not load the VPN list", e);
-                    } finally {
-                        loading.set(false);
-                    }
-                });
+        enqueue(() -> load(urls, cache, maxAgeMs, force));
     }
 
     static boolean isLoading() {
-        return loading.get();
+        return loading.get() || next.get() != null;
     }
 
+    /** At once, and again after a load that is running: it would bring its list back. */
     static void clear() {
         ranges = IpRanges.EMPTY;
+        enqueue(() -> ranges = IpRanges.EMPTY);
+    }
+
+    private static void enqueue(Runnable request) {
+        next.set(request);
+        if (loading.compareAndSet(false, true)) Threads.daemon("BlockIp-vpn-list", VpnList::drain);
+    }
+
+    private static void drain() {
+        // Asked again after the flag is down: a request set just before that started no thread
+        do {
+            try {
+                for (Runnable request; (request = next.getAndSet(null)) != null; ) request.run();
+            } catch (Throwable e) {
+                Log.err("BlockIp: could not load the VPN list", e);
+            } finally {
+                loading.set(false);
+            }
+        } while (next.get() != null && loading.compareAndSet(false, true));
+    }
+
+    private static void load(List<String> urls, Fi cache, long maxAgeMs, boolean force) {
+        boolean stale =
+                !cache.exists() || System.currentTimeMillis() - cache.lastModified() > maxAgeMs;
+        if (cache.exists()) {
+            try {
+                use(parse(cache));
+            } catch (IOException e) {
+                stale = true;
+                Log.warn("BlockIp: ignoring the cached VPN list: @", e.toString());
+            }
+        }
+        if ((force || stale) && !urls.isEmpty()) download(urls, cache);
     }
 
     /** Every source into a temp file, which replaces the cache only once all of it is good. */

@@ -23,7 +23,7 @@ Mindustry's own checks (bans, recent kicks, player limit, game version, mods) ru
 - While it is blocked, every new connection from it is closed at once.
 - Trying again during a block does not make the block longer.
 - Blocks are kept in memory. A server restart clears them.
-- If another plugin has its own connection filter (Essentials does), BlockIP asks that filter too. A connection has to pass both.
+- If another plugin has its own connection filter, BlockIP asks that filter too. A connection has to pass both.
 
 ## Players per address
 

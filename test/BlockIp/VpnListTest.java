@@ -103,6 +103,51 @@ class VpnListTest {
         assertTrue(VpnList.contains("8.8.4.4"));
     }
 
+    /**
+     * {@code blockipreload} during a download: the lists it names used to wait for the next day's
+     * refresh.
+     */
+    @Test
+    void aRefreshDuringADownloadRunsAfterIt(@TempDir Path dir) throws Exception {
+        Fi cache = new Fi(dir.resolve("vpn-ipv4.txt").toFile());
+        Path added = Files.writeString(dir.resolve("added.txt"), "3.3.3.0/24");
+        try (ServerSocket silent = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            VpnList.refresh(
+                    List.of("http://127.0.0.1:" + silent.getLocalPort() + "/"), cache, 0L, true);
+            try (Socket client = silent.accept()) {
+                assertTrue(client.isConnected() && VpnList.isLoading());
+                VpnList.refresh(List.of(added.toUri().toString()), cache, 0L, true);
+            }
+        }
+        await();
+        assertTrue(VpnList.contains("3.3.3.3"));
+    }
+
+    /** The VPN mode switched off while a list is still on its way: that list must not come back. */
+    @Test
+    void aClearDuringADownloadHoldsAfterIt(@TempDir Path dir) throws Exception {
+        Fi cache = new Fi(dir.resolve("vpn-ipv4.txt").toFile());
+        String body = "4.4.4.0/24\n";
+        try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            VpnList.refresh(
+                    List.of("http://127.0.0.1:" + server.getLocalPort() + "/"), cache, 0L, true);
+            try (Socket client = server.accept()) {
+                VpnList.clear();
+                client.getOutputStream()
+                        .write(
+                                ("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: "
+                                                + body.length()
+                                                + "\r\n\r\n"
+                                                + body)
+                                        .getBytes());
+                client.getOutputStream().flush();
+                await();
+            }
+        }
+        assertTrue(cache.exists(), "the list never arrived, so this proves nothing");
+        assertFalse(VpnList.contains("4.4.4.4"));
+    }
+
     @Test
     void aFreshCacheIsReadWithoutDownloading(@TempDir Path dir) throws Exception {
         Fi cache = new Fi(dir.resolve("vpn-ipv4.txt").toFile());
