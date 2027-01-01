@@ -23,7 +23,9 @@ final class Door {
         comeBack,
         /** One of several addresses whose game UDP comes from one and the same other address. */
         proxied,
-        /** Enough newcomers are being checked, or got the map just now. */
+        /** Enough newcomers are being checked; one fewer and this one gets in. */
+        noRoom,
+        /** Far too many are being checked, or enough got the map just now. */
         full
     }
 
@@ -84,8 +86,9 @@ final class Door {
         // Bots that do reconnect share one client or name pattern: half the places are kept from
         // those who do, or a real newcomer finds none free
         int half = alike(join, config) ? 2 : 1;
-        if (raid && config.raidMaxUnchecked > 0 && unchecked * half >= config.raidMaxUnchecked
-                || sent.size() * half >= Tuning.Door.MAPS_PER_PACE) return Answer.full;
+        if (sent.size() * half >= Tuning.Door.MAPS_PER_PACE) return Answer.full;
+        if (raid && config.raidMaxUnchecked > 0 && unchecked * half >= config.raidMaxUnchecked)
+            return (unchecked - 1) * half < config.raidMaxUnchecked ? Answer.noRoom : Answer.full;
         // One ticket, one map: a uuid that returns from a hundred addresses gets in once
         tickets.remove(uuid);
         return Answer.in;
@@ -115,11 +118,18 @@ final class Door {
     private boolean shared(String udp, String uuid, Raid.Join join) {
         HashMap<String, Seen> behind = fronts.computeIfAbsent(udp, k -> new HashMap<>());
         behind.values().removeIf(last -> join.time - last.time > Tuning.Door.SHARED_MS);
-        if (behind.size() < Tuning.Door.SHARED_ADDRESSES || behind.containsKey(join.address))
-            behind.put(join.address, new Seen(uuid, join.time));
+        // Known as a proxy: not renewed by those it refuses, or people behind one carrier who keep
+        // retrying would never get in
+        if (uuids(behind) >= Tuning.Door.SHARED_ADDRESSES) return true;
+        // One uuid from many exits must not fill the places the others would be counted in
+        behind.values().removeIf(seen -> seen.uuid.equals(uuid));
+        behind.put(join.address, new Seen(uuid, join.time));
         if (fronts.size() > Tuning.Door.MAX_FRONTS) dropOldest(fronts);
-        return behind.values().stream().map(Seen::uuid).distinct().count()
-                >= Tuning.Door.SHARED_ADDRESSES;
+        return uuids(behind) >= Tuning.Door.SHARED_ADDRESSES;
+    }
+
+    private static long uuids(HashMap<String, Seen> behind) {
+        return behind.values().stream().map(Seen::uuid).distinct().count();
     }
 
     private static void dropOldest(Map<?, ?> map) {

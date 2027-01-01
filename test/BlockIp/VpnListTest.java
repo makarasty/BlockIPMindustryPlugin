@@ -71,6 +71,18 @@ class VpnListTest {
     }
 
     @Test
+    void aCacheWithoutSourceNamesIsKeptWholeWhenOneSourceFails(@TempDir Path dir) throws Exception {
+        Fi cache = new Fi(dir.resolve("vpn-ipv4.txt").toFile());
+        cache.writeString("5.5.5.0/24\n");
+        Path good = Files.writeString(dir.resolve("good.txt"), "2.2.2.2");
+        String dead = dir.resolve("nope.txt").toUri().toString();
+        VpnList.refresh(List.of(good.toUri().toString(), dead), cache, 0L, true);
+        await();
+        assertTrue(VpnList.contains("5.5.5.5"));
+        assertEquals("5.5.5.0/24\n", cache.readString());
+    }
+
+    @Test
     void anOversizedSourceIsRefusedAndTheCacheKept(@TempDir Path dir) throws Exception {
         Fi cache = new Fi(dir.resolve("vpn-ipv4.txt").toFile());
         cache.writeString("6.6.6.0/24\n");

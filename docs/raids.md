@@ -120,7 +120,7 @@ Most raid bots never reach the challenge. When many low-trust players connect at
 - **Pace.** At most 10 maps are sent in 10 seconds.
 - If the burst looks scripted and at least two of those bots got into the game before the door closed, raid mode starts with the reason `connect burst`, and votes stay open.
 - A burst in the first two minutes after the server starts does not close the door, because everyone reconnects then.
-- A player who has been loading the map for over 45 seconds gives up their place when no other is free.
+- A player who has been loading the map for over 90 seconds gives up their place when no other is free.
 
 Known and trusted players, admins and whitelisted players do not notice the door. `"doorCheck": false` turns it off.
 

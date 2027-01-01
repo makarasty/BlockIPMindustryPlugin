@@ -247,7 +247,7 @@ final class Tuning {
          * free, in ms. Without it a few clients that take the map and never confirm keep everyone
          * out.
          */
-        static final long STALLED_MS = 45_000L;
+        static final long STALLED_MS = 90_000L;
 
         /** UDP addresses that differ from their TCP one remembered, at most. */
         static final int MAX_FRONTS = 1_000;

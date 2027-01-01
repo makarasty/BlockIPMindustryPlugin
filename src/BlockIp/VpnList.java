@@ -12,6 +12,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -115,12 +116,14 @@ final class VpnList {
             long deadline = System.nanoTime() + Tuning.VpnList.TOTAL_TIMEOUT_MS * 1_000_000L;
             try (BufferedWriter out = new BufferedWriter(partial.writer(false, "UTF-8"))) {
                 int failed = 0;
-                for (String url : urls) {
+                var sources = new LinkedHashSet<>(urls);
+                for (String url : sources) {
                     String list;
                     try {
                         list = fetch(url, deadline);
                     } catch (Exception e) {
-                        if (++failed == urls.size()) throw e;
+                        // A cache from before it named its sources cannot give one back: kept whole
+                        if (++failed == sources.size() || unnamed(cache)) throw e;
                         Log.warn("BlockIp: no VPN list from @: @", url, e.toString());
                         list = cached(cache, url);
                     }
@@ -140,7 +143,11 @@ final class VpnList {
         use(fresh);
     }
 
-    /** What the cache holds of this source; empty when none, or a cache from before it said. */
+    private static boolean unnamed(Fi cache) {
+        return cache.exists() && !cache.readString("UTF-8").contains(SOURCE);
+    }
+
+    /** What the cache holds of this source; empty when none. */
     private static String cached(Fi cache, String url) {
         StringBuilder part = new StringBuilder();
         boolean in = false;

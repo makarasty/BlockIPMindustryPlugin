@@ -363,8 +363,7 @@ public class BlockPlugin extends Plugin {
         // Passed this raid's check already: asked nothing more, so takes no place either
         if (raid.active(now) && passedThisRaid.contains(uuid)) return true;
         Door.Answer answer = knock(uuid, join, udp, now, config);
-        if (answer == Door.Answer.full
-                && challenge.pendingCount() >= config.raidMaxUnchecked
+        if (answer == Door.Answer.noRoom
                 && challenge.dropStalled(now, Tuning.Door.STALLED_MS, this::dropForRoom))
             answer = knock(uuid, join, udp, now, config);
         if (door.closed(now) && !doorLogged) {
@@ -389,7 +388,7 @@ public class BlockPlugin extends Plugin {
                 doorProxied++;
                 con.kick(Texts.local(config.vpnKickText, event.packet.locale), 0);
             }
-            case full -> {
+            case noRoom, full -> {
                 doorFull++;
                 con.kick(Texts.local(TOO_MANY, event.packet.locale), 0);
             }

@@ -112,7 +112,8 @@ class DoorTest {
     @Test
     void halfThePlacesAreKeptFromThoseWhoLookLikeTheBurst() {
         for (int i = 0; i < 30; i++) inRaid("u" + i, "1.1.1." + i, 0, i);
-        assertEquals(Door.Answer.full, inRaid("u1", "1.1.1.1", 5, 1_000));
+        assertEquals(Door.Answer.full, inRaid("u1", "1.1.1.1", 6, 1_000));
+        assertEquals(Door.Answer.noRoom, inRaid("u1", "1.1.1.1", 5, 1_000), "one fewer is enough");
         Raid.Join first = new Raid.Join("2.2.2.2", 99, "Оксана", 1_000),
                 again = new Raid.Join("2.2.2.2", 99, "Оксана", 2_000);
         assertEquals(Door.Answer.comeBack, door.knock("p", first, null, true, true, 5, config));
@@ -133,6 +134,24 @@ class DoorTest {
     void onePlayerRetryingFromManyExitsIsNoProxy() {
         for (int i = 0; i < 20; i++)
             assertEquals(Door.Answer.in, knock("same", "1.1.1." + i, "5.5.5.5", i * 10_000L));
+    }
+
+    @Test
+    void peopleBehindOneCarrierAreNotKeptOutByTheirOwnRetries() {
+        int refused = 0;
+        for (int t = 0; t < 120_000; t += 5_000)
+            for (int p = 0; p < 3; p++)
+                if (knock("p" + p, "1.1.1." + p, "5.5.5.5", t) == Door.Answer.proxied
+                        && t > 65_000
+                        && t < 70_000) refused++;
+        assertEquals(0, refused, "a minute later they may try again");
+    }
+
+    @Test
+    void oneUuidFromManyExitsDoesNotHideTheOtherProxies() {
+        for (int i = 0; i < 9; i++) knock("blind", "1.1.1." + i, "5.5.5.5", i);
+        knock("a", "2.2.2.1", "5.5.5.5", 20);
+        assertEquals(Door.Answer.proxied, knock("b", "2.2.2.2", "5.5.5.5", 30));
     }
 
     @Test
