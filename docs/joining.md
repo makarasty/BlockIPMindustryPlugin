@@ -33,11 +33,12 @@ Mindustry's own checks (bans, recent kicks, player limit, game version, mods) ru
 
 ## Hosting and VPN addresses
 
-BlockIP uses the [X4BNet](https://github.com/X4BNet/lists_vpn) lists of hosting (datacenter) and VPN networks.
+BlockIP uses the [X4BNet](https://github.com/X4BNet/lists_vpn) lists of hosting (datacenter) and VPN networks, and a [FireHOL](https://github.com/firehol/blocklist-ipsets) list of public SOCKS proxies.
 
 - The lists are saved in `config/mods/blockip/vpn-ipv4.txt` and read from there after a restart.
 - When the server starts, a copy older than `vpnListRefreshHours` (24) is downloaded again. A server that keeps running downloads it every `vpnListRefreshHours`, and `blockipreload` does it at any time.
-- If a download fails, takes over two minutes, is not a list or covers more than a quarter of all addresses, the last good copy stays in use.
+- If one list cannot be downloaded, its last good copy stays in use and the others are updated.
+- If every download fails, takes over two minutes, is not a list or covers more than a quarter of all addresses, the last good copy stays in use.
 - The lists hold IPv4 networks only, so an IPv6 address is never treated as a VPN.
 
 ### VPN modes

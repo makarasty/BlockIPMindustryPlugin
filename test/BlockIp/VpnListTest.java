@@ -52,6 +52,25 @@ class VpnListTest {
     }
 
     @Test
+    void oneDeadSourceKeepsItsOldPartAndTheOthersAreRead(@TempDir Path dir) throws Exception {
+        Fi cache = new Fi(dir.resolve("vpn-ipv4.txt").toFile());
+        Path a = Files.writeString(dir.resolve("a.txt"), "1.1.1.1"),
+                b = Files.writeString(dir.resolve("b.txt"), "2.2.2.2");
+        List<String> urls = List.of(a.toUri().toString(), b.toUri().toString());
+        VpnList.refresh(urls, cache, 0L, true);
+        await();
+        for (int day = 0; day < 2; day++) {
+            Files.deleteIfExists(a);
+            Files.writeString(b, "3.3.3." + day);
+            VpnList.refresh(urls, cache, 0L, true);
+            await();
+            assertTrue(VpnList.contains("1.1.1.1"), "kept");
+            assertTrue(VpnList.contains("3.3.3." + day), "new");
+            assertFalse(VpnList.contains("2.2.2.2"), "old");
+        }
+    }
+
+    @Test
     void anOversizedSourceIsRefusedAndTheCacheKept(@TempDir Path dir) throws Exception {
         Fi cache = new Fi(dir.resolve("vpn-ipv4.txt").toFile());
         cache.writeString("6.6.6.0/24\n");

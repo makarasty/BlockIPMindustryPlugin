@@ -101,15 +101,32 @@ final class VpnList {
         if ((force || stale) && !urls.isEmpty()) download(urls, cache);
     }
 
-    /** Every source into a temp file, which replaces the cache only once all of it is good. */
+    /** Starts a source's part of the cache file. */
+    private static final String SOURCE = "# source ";
+
+    /**
+     * Every source into a temp file, which replaces the cache only once all of it is good. A source
+     * that fails keeps what the cache holds of it, so one dead address does not stop the others.
+     */
     private static void download(List<String> urls, Fi cache) {
         Fi partial = cache.sibling(cache.name() + ".part");
         IpRanges fresh;
         try {
             long deadline = System.nanoTime() + Tuning.VpnList.TOTAL_TIMEOUT_MS * 1_000_000L;
             try (BufferedWriter out = new BufferedWriter(partial.writer(false, "UTF-8"))) {
+                int failed = 0;
                 for (String url : urls) {
-                    out.write(fetch(url, deadline));
+                    String list;
+                    try {
+                        list = fetch(url, deadline);
+                    } catch (Exception e) {
+                        if (++failed == urls.size()) throw e;
+                        Log.warn("BlockIp: no VPN list from @: @", url, e.toString());
+                        list = cached(cache, url);
+                    }
+                    out.write(SOURCE + url);
+                    out.newLine();
+                    out.write(list);
                     out.newLine();
                 }
             }
@@ -121,6 +138,18 @@ final class VpnList {
         }
         partial.moveTo(cache);
         use(fresh);
+    }
+
+    /** What the cache holds of this source; empty when none, or a cache from before it said. */
+    private static String cached(Fi cache, String url) {
+        StringBuilder part = new StringBuilder();
+        boolean in = false;
+        if (cache.exists())
+            for (String line : cache.readString("UTF-8").split("\n")) {
+                if (line.startsWith(SOURCE)) in = line.trim().equals(SOURCE + url);
+                else if (in) part.append(line).append('\n');
+            }
+        return part.toString();
     }
 
     private static String fetch(String url, long deadline) throws IOException {
