@@ -132,6 +132,21 @@ final class Challenge {
         return true;
     }
 
+    /** Drops the one loading the map for longest, if for over {@code minMs}. True if it did. */
+    boolean dropStalled(long now, long minMs, BiConsumer<String, Object> dropped) {
+        String oldest = null;
+        long before = now - minMs;
+        for (Map.Entry<String, Pending> e : pending.entrySet()) {
+            Pending p = e.getValue();
+            if (p.connection == null || p.created >= before) continue;
+            before = p.created;
+            oldest = e.getKey();
+        }
+        if (oldest == null) return false;
+        dropped.accept(oldest, pending.remove(oldest).connection);
+        return true;
+    }
+
     /** The player joined: their join deadline no longer applies, and their connection is let go. */
     void joined(String uuid) {
         Pending p = pending.get(uuid);

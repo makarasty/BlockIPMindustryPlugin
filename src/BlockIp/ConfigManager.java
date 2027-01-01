@@ -92,7 +92,8 @@ public class ConfigManager {
                 new ArrayList<>(
                         List.of(
                                 "https://raw.githubusercontent.com/X4BNet/lists_vpn/main/output/datacenter/ipv4.txt",
-                                "https://raw.githubusercontent.com/X4BNet/lists_vpn/main/output/vpn/ipv4.txt"));
+                                "https://raw.githubusercontent.com/X4BNet/lists_vpn/main/output/vpn/ipv4.txt",
+                                "https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/socks_proxy_30d.ipset"));
         public int vpnListRefreshHours = 24;
         public String vpnKickText = "VPN and hosting connections are not allowed on this server.";
 
@@ -172,6 +173,19 @@ public class ConfigManager {
 
         public int raidHoldMinutes = 10;
         public int raidChallengeSeconds = 90;
+
+        /**
+         * During a burst of connections or raid mode a low-trust player has to reconnect once,
+         * which the game does by itself, before the server sends the map.
+         */
+        public boolean doorCheck = true;
+
+        /**
+         * In raid mode, low-trust players being checked at once, at most; 0 for no limit. Those who
+         * look like the rest of the burst get half the places.
+         */
+        public int raidMaxUnchecked = 10;
+
         public String raidMoveText =
                 "[scarlet]Anti-bot check:[] walk a few steps with your unit, and a button will appear. Press the one it asks for.";
 

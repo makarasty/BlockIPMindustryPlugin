@@ -12,6 +12,7 @@ import arc.util.Strings;
 import arc.util.Threads;
 import arc.util.Time;
 import arc.util.Timer;
+import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -40,6 +41,7 @@ import mindustry.net.Administration;
 import mindustry.net.Administration.ActionType;
 import mindustry.net.NetConnection;
 import mindustry.net.Packets.ConnectPacket;
+import mindustry.net.Packets.KickReason;
 import mindustry.ui.Menus;
 
 public class BlockPlugin extends Plugin {
@@ -52,7 +54,10 @@ public class BlockPlugin extends Plugin {
             challengesFailed,
             votesRefused,
             chatDropped,
-            chatHeadless;
+            chatHeadless,
+            doorComeBack,
+            doorProxied,
+            doorFull;
     private Filter filter;
     private final VpnGuard vpnGuard = new VpnGuard();
     private final Challenge challenge = new Challenge(new Random());
@@ -60,6 +65,8 @@ public class BlockPlugin extends Plugin {
     private boolean vpnAttackLogged;
 
     private final Raid raid = new Raid();
+    private final Door door = new Door();
+    private boolean doorLogged;
     private final Chorus voteChorus = new Chorus(), chatChorus = new Chorus();
     private TrustStore trust = new TrustStore();
     private final AtomicBoolean saving = new AtomicBoolean(), saveFailed = new AtomicBoolean();
@@ -154,6 +161,9 @@ public class BlockPlugin extends Plugin {
                     ActionType.configure,
                     ActionType.withdrawItem,
                     ActionType.depositItem);
+
+    private static final String TOO_MANY =
+            "Too many players are joining at once. Try again in a minute.";
 
     /** The words Essentials counts as a vote (VoteSystem.kt, yesWords and noWords). */
     private static final Set<String> VOTE_WORDS =
@@ -332,14 +342,101 @@ public class BlockPlugin extends Plugin {
             return;
         }
 
+        int fingerprint = fingerprint(event.packet);
+        if (config.doorCheck && lowTrust && !passesDoor(event, fingerprint, now, config)) return;
+
         // Vanilla checks the rest after this event; onConnect takes it from there if it got in
-        admitted =
-                new Admitted(
-                        event.connection,
-                        fingerprint(event.packet),
-                        lowTrust,
-                        untrusted,
-                        vpnChallenge);
+        admitted = new Admitted(event.connection, fingerprint, lowTrust, untrusted, vpnChallenge);
+    }
+
+    /** See {@link Door}. Last of the checks here, so an address refused for good gets no ticket. */
+    private boolean passesDoor(
+            ConnectPacketEvent event, int fingerprint, long now, ConfigManager.ConfigData config) {
+        NetConnection con = event.connection;
+        String uuid = event.packet.uuid, udp = udpAddress(con);
+        Raid.Join join =
+                new Raid.Join(
+                        FloodGuard.key(con.address),
+                        fingerprint,
+                        event.packet.name == null ? "" : event.packet.name,
+                        now);
+        // Passed this raid's check already: asked nothing more, so takes no place either
+        if (raid.active(now) && passedThisRaid.contains(uuid)) return true;
+        Door.Answer answer = knock(uuid, join, udp, now, config);
+        if (answer == Door.Answer.full
+                && challenge.pendingCount() >= config.raidMaxUnchecked
+                && challenge.dropStalled(now, Tuning.Door.STALLED_MS, this::dropForRoom))
+            answer = knock(uuid, join, udp, now, config);
+        if (door.closed(now) && !doorLogged) {
+            doorLogged = true;
+            Log.warn(
+                    "BlockIp: door closed for @ min (@): low-trust players reconnect once before they get the map",
+                    config.raidHoldMinutes,
+                    answer == Door.Answer.proxied
+                            ? "several addresses share the UDP address " + udp
+                            : "burst of connections");
+        }
+        raidBehindDoor(now, config);
+        switch (answer) {
+            case in -> {
+                return true;
+            }
+            case comeBack -> {
+                doorComeBack++;
+                con.kick(KickReason.serverRestarting, 0);
+            }
+            case proxied -> {
+                doorProxied++;
+                con.kick(Texts.local(config.vpnKickText, event.packet.locale), 0);
+            }
+            case full -> {
+                doorFull++;
+                con.kick(Texts.local(TOO_MANY, event.packet.locale), 0);
+            }
+        }
+        return false;
+    }
+
+    private Door.Answer knock(
+            String uuid, Raid.Join join, String udp, long now, ConfigManager.ConfigData config) {
+        return door.knock(
+                uuid,
+                join,
+                udp == null ? null : FloodGuard.key(udp),
+                now - started > Tuning.Door.START_GRACE_MS,
+                raid.active(now),
+                challenge.pendingCount(),
+                config);
+    }
+
+    /**
+     * The few of a scripted burst that got in before the door closed are too few for a join burst,
+     * and would stay unchecked: they start raid mode, once they are in game and look like those
+     * still knocking. Connect packets alone never do (see {@link #countJoin}).
+     */
+    private void raidBehindDoor(long now, ConfigManager.ConfigData config) {
+        if (!door.closed(now) || raid.active(now)) return;
+        int in = 0;
+        for (Session s : sessions.values())
+            if (Suspicion.cameWithBurst(s, now, config)
+                    && door.alike(new Raid.Join(s.address, s.fingerprint, s.name, now), config))
+                in++;
+        if (in >= Tuning.Door.RAID_JOINED) startRaid("connect burst", now, config);
+    }
+
+    /**
+     * The address a connection's UDP comes from, null when there is none to see. By reflection:
+     * before build 150 the class that holds it is not public.
+     */
+    static String udpAddress(NetConnection con) {
+        try {
+            var field = con.getClass().getField("connection");
+            field.setAccessible(true);
+            InetSocketAddress udp = ((arc.net.Connection) field.get(con)).getRemoteAddressUDP();
+            return udp == null ? null : udp.getAddress().getHostAddress();
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
+        }
     }
 
     /**
@@ -403,6 +500,7 @@ public class BlockPlugin extends Plugin {
         TrustStore.Record record = trust.get(uuid);
         boolean burst =
                 Suspicion.burstJoin(a.untrusted, record, started, now, ConfigManager.settings());
+        if (a.lowTrust && (raid.active(now) || door.closed(now))) door.mapSent(now);
         arrivals.put(uuid, new Arrival(a.fingerprint, burst, burst && record == null));
         // During a raid every low-trust join is checked, VPN or not; a uuid that failed one before,
         // always
@@ -578,11 +676,7 @@ public class BlockPlugin extends Plugin {
         NetConnection connection = (NetConnection) c;
         // 0: not even vanilla's 30 s recent-kick hold on the address
         if (connection.isConnected())
-            connection.kick(
-                    Texts.local(
-                            "Too many players are joining at once. Try again in a minute.",
-                            localeOf(connection)),
-                    0);
+            connection.kick(Texts.local(TOO_MANY, localeOf(connection)), 0);
     }
 
     /** The locale a client sent, from a connection that may not have its player yet. */
@@ -637,6 +731,7 @@ public class BlockPlugin extends Plugin {
         // Last, so a burst this completes sweeps this player too, unless asked already
         if (arrival != null && arrival.burst)
             countJoin(player.ip(), arrival.fingerprint, player.name, arrival.fresh, Time.millis());
+        raidBehindDoor(Time.millis(), ConfigManager.settings());
     }
 
     /**
@@ -1342,7 +1437,7 @@ public class BlockPlugin extends Plugin {
         ConfigManager.ConfigData config = ConfigManager.settings();
         passedThisRaid.clear();
         long now = Time.millis();
-        boolean burst = "join burst".equals(reason) || "new uuid burst".equals(reason);
+        boolean burst = reason.endsWith(" burst");
         int[] asked = {0};
         Groups.player.each(
                 player -> {
@@ -1490,6 +1585,10 @@ public class BlockPlugin extends Plugin {
                     ConfigManager.settings().vpnBurstHoldMinutes);
         }
         if (raid.ended(now)) onRaidEnd();
+        if (doorLogged && !door.closed(now)) {
+            doorLogged = false;
+            Log.info("BlockIp: door open");
+        }
 
         for (Session session : sessions.values()) {
             if (session.takeMinute(now)) trust.active(session.uuid, now);
@@ -1530,6 +1629,14 @@ public class BlockPlugin extends Plugin {
                     chatDropped,
                     chatHeadless);
         }
+        if (doorComeBack + doorProxied + doorFull > 0) {
+            Log.info(
+                    "BlockIp: last minute at the door: @ told to reconnect, @ refused as proxies, @ refused for lack of room",
+                    doorComeBack,
+                    doorProxied,
+                    doorFull);
+        }
+        doorComeBack = doorProxied = doorFull = 0;
         kickedCountry =
                 kickedVpn =
                         kickedDuplicate =
@@ -1625,7 +1732,7 @@ public class BlockPlugin extends Plugin {
                                     ? "installed"
                                     : "not installed");
                     Log.info(
-                            "BlockIp: raid mode @, @ trust records (@ flagged), @ challenges waiting, @ players tracked",
+                            "BlockIp: raid mode @, door @, @ trust records (@ flagged), @ challenges waiting, @ players tracked",
                             raid.active(now)
                                     ? "on ("
                                             + raid.reason()
@@ -1641,6 +1748,7 @@ public class BlockPlugin extends Plugin {
                                                             + " min left")
                                             + ")"
                                     : "off",
+                            raid.active(now) || door.closed(now) ? "closed" : "open",
                             trust.size(),
                             trust.flaggedCount(),
                             challenge.pendingCount(),
@@ -1740,6 +1848,7 @@ public class BlockPlugin extends Plugin {
                             Log.info(
                                     "Raid mode was on already; it now stays on until blockipraid off.");
                     } else if (args[0].equalsIgnoreCase("off")) {
+                        door.open();
                         if (raid.stop()) onRaidEnd();
                         else Log.info("Raid mode is not on.");
                     } else {

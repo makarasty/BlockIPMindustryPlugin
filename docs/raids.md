@@ -109,12 +109,28 @@ Terms used in the table:
 - **Identical client:** same language, game version and type, mods, player colour and device type (mobile or desktop).
 - **Look-alike name:** the same pattern of letters and digits, with at least one digit (`004m` and `001s`). Or the same length of 2 to 8 characters with the same first two characters. Colours and capitals are ignored.
 
+## The door
+
+Most raid bots never reach the challenge. When many low-trust players connect at once, BlockIP closes the door: it checks them before the server sends the map, which is the expensive part of a join.
+
+- The door closes when `raidJoins` (6) low-trust players connect from different addresses within `raidJoinSeconds` (30), and stays closed for `raidHoldMinutes` (10) after the last such burst. It is also closed while raid mode is on.
+- **Come back once.** A low-trust player is told that the server is restarting. Every Mindustry client answers that by reconnecting on its own about a second later, so a person only sees "Reconnecting". A bot that makes up a new uuid for each connection never gets in.
+- **Proxies.** Mindustry uses TCP and UDP. Most public proxies carry only TCP, so the UDP comes straight from whoever runs the bots. When three uuids from three addresses within a minute share one UDP address that is not their own, they are refused. One player whose carrier does this is not.
+- **Room.** In raid mode at most `raidMaxUnchecked` (10) players are checked at a time, so bots cannot fill the server. Half of these places are closed to players who look like the burst.
+- **Pace.** At most 10 maps are sent in 10 seconds.
+- If the burst looks scripted and at least two of those bots got into the game before the door closed, raid mode starts with the reason `connect burst`, and votes stay open.
+- A burst in the first two minutes after the server starts does not close the door, because everyone reconnects then.
+- A player who has been loading the map for over 45 seconds gives up their place when no other is free.
+
+Known and trusted players, admins and whitelisted players do not notice the door. `"doorCheck": false` turns it off.
+
 ## What turns raid mode on
 
 | Trigger | When | Reason shown | Extends a running raid | Locks votes to trusted players |
 | :--- | :--- | :--- | :--- | :--- |
 | Scripted join burst | `raidJoins` (6) joins from different addresses within `raidJoinSeconds` (30), at least half with one identical client or look-alike names | `join burst` | yes | yes |
 | Burst of new uuids | `raidNewJoins` (12) joins from different addresses within `raidJoinSeconds` of uuids with no trust record, however different they look | `new uuid burst` | yes | no |
+| Scripted connections | [the door](#the-door) is closed, and 2 players in game came with the burst and look like it | `connect burst` | no | no |
 | Coordinated vote | the same vote command from `coordinatedCommands` (3) suspicious players within `coordinatedSeconds` (3), see [votes.md](votes.md#coordinated-votes) | `coordinated votes` | no | no |
 | Chat flood | the same line from `chatFloodRaidSenders` (5) players, see [below](#chat-floods) | `chat flood` | no | no |
 | By hand | `blockipraid on` | `manual` | yes, until `blockipraid off` | yes |

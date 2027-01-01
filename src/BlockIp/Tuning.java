@@ -215,6 +215,53 @@ final class Tuning {
         static final long AFK_MS = 5 * 60_000L;
     }
 
+    /** The check before the map is sent (see {@link BlockIp.Door}). */
+    static final class Door {
+        private Door() {}
+
+        /** How long a uuid told to come back may take to do so, in ms. */
+        static final long TICKET_MS = 10 * 60_000L;
+
+        /**
+         * A game client waits a second before it reconnects; one back sooner is a script. In ms.
+         */
+        static final long MIN_RETURN_MS = 500L;
+
+        /** Uuids told to come back that are remembered; past it the oldest go first. */
+        static final int MAX_TICKETS = 20_000;
+
+        /** This many addresses whose UDP comes from one other address are proxies. */
+        static final int SHARED_ADDRESSES = 3;
+
+        /** How close together those addresses have to come, in ms. */
+        static final long SHARED_MS = 60_000L;
+
+        /** So many of a burst in game start raid mode: packets alone, closed at once, do not. */
+        static final int RAID_JOINED = 2;
+
+        /** How long after the server started a burst of connections is its own players. In ms. */
+        static final long START_GRACE_MS = 2 * 60_000L;
+
+        /**
+         * A player who has not finished loading after this long gives up their place when none is
+         * free, in ms. Without it a few clients that take the map and never confirm keep everyone
+         * out.
+         */
+        static final long STALLED_MS = 45_000L;
+
+        /** UDP addresses that differ from their TCP one remembered, at most. */
+        static final int MAX_FRONTS = 1_000;
+
+        /**
+         * Maps sent through a closed door per {@link #PACE_MS}, at most: writing one stops the main
+         * thread.
+         */
+        static final int MAPS_PER_PACE = 10;
+
+        /** See {@link #MAPS_PER_PACE}, in ms. */
+        static final long PACE_MS = 10_000L;
+    }
+
     /** The button challenge (see {@link BlockIp.Challenge}). */
     static final class Challenge {
         private Challenge() {}

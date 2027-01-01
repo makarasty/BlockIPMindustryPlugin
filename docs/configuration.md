@@ -30,7 +30,8 @@ Reload before you use a console command that changes a list, such as `addcountry
   "challengeFailText": "Wrong button, or no answer in time.",
   "vpnLists": [
     "https://raw.githubusercontent.com/X4BNet/lists_vpn/main/output/datacenter/ipv4.txt",
-    "https://raw.githubusercontent.com/X4BNet/lists_vpn/main/output/vpn/ipv4.txt"
+    "https://raw.githubusercontent.com/X4BNet/lists_vpn/main/output/vpn/ipv4.txt",
+    "https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/socks_proxy_30d.ipset"
   ],
   "vpnListRefreshHours": 24,
   "vpnKickText": "VPN and hosting connections are not allowed on this server.",
@@ -55,6 +56,8 @@ Reload before you use a console command that changes a list, such as `addcountry
   "raidNewJoins": 12,
   "raidHoldMinutes": 10,
   "raidChallengeSeconds": 90,
+  "doorCheck": true,
+  "raidMaxUnchecked": 10,
   "raidMoveText": "[scarlet]Anti-bot check:[] walk a few steps with your unit, and a button will appear. Press the one it asks for.",
   "chatFloodSenders": 3,
   "chatFloodRaidSenders": 5,
@@ -84,7 +87,7 @@ How these work: [joining.md](joining.md#hosting-and-vpn-addresses).
 | `vpnBurstJoins` | 8 | In `auto`: VPN joins from this many different addresses within `vpnBurstSeconds` start attack mode. |
 | `vpnBurstSeconds` | 60 | The time in which a burst is counted, in seconds. |
 | `vpnBurstHoldMinutes` | 10 | How long attack mode lasts, in minutes. |
-| `vpnLists` | two X4BNet lists | Where the VPN list comes from: `http://`, `https://` or `file:` addresses of text files with one `a.b.c.d/nn` network per line. Text after `#` is ignored. |
+| `vpnLists` | two X4BNet lists and a FireHOL list of public SOCKS proxies | Where the VPN list comes from: `http://`, `https://` or `file:` addresses of text files with one `a.b.c.d/nn` network per line. Text after `#` is ignored. |
 | `vpnListRefreshHours` | 24 | The list is downloaded again when it is older than this many hours. |
 | `vpnKickText` | see above | Shown to a player refused for a VPN or hosting address. |
 
@@ -151,6 +154,8 @@ How these work: [raids.md](raids.md#what-turns-raid-mode-on).
 | `raidNewJoins` | 12 | Joins of uuids with no trust record, from this many addresses within `raidJoinSeconds`, start raid mode without looking scripted. |
 | `raidHoldMinutes` | 10 | How long raid mode stays on after its last trigger, in minutes. |
 | `raidChallengeSeconds` | 90 | Time to walk and press the button. Less than 15 counts as 15. See the note under [Challenge](#challenge). |
+| `doorCheck` | `true` | During a burst of connections or raid mode, low-trust players reconnect once, by themselves, before they get the map. See [the door](raids.md#the-door). |
+| `raidMaxUnchecked` | 10 | Players being checked at once in raid mode. Half of it for those who look like the burst. |
 | `raidMoveText` | see above | Tells a player to walk first. Shown in chat and on screen. |
 
 ## Chat
@@ -183,6 +188,7 @@ Lines of up to three characters need twice as many senders.
 | `coordinatedCommands` | Coordinated votes do not start raid mode. |
 | `raidJoins` | Scripted join bursts do not start raid mode, and nobody gets suspicion points for a burst. `raidNewJoins` still works. |
 | `raidNewJoins` | Bursts of new uuids do not start raid mode. |
+| `raidMaxUnchecked` | No limit. |
 | `raidHoldMinutes` | Raid mode ends as soon as it starts, unless you turned it on by hand. Use at least 1. |
 | `chatFloodSenders` | All chat flood rules are off, `chatFloodRaidSenders` too. |
 | `chatFloodRaidSenders` | Chat floods are dropped but do not start raid mode. |

@@ -20,6 +20,7 @@ Twelve bots join, raid mode turns on by itself, and 90 seconds later all twelve 
 | A flood of connections from one address | Closes them before the game does any work for them |
 | Bots on VPN and hosting addresses | Shows a menu with a word to press. A person passes in a second, a join bot does not |
 | A raid from home addresses no list knows | Sees the burst, turns raid mode on, and every newcomer has to walk and press a button |
+| A flood of bots with new names and addresses | Checks them before the map is sent. A game client reconnects once by itself, a bot does not |
 | Bots that vote-kick your players | Lets only people who really played here vote |
 | The same spam line from many newcomers | Drops it from the third one on |
 | Players from countries you block | Kicks them before they join |
@@ -121,5 +122,6 @@ The plugin is then in `build/libs/BlockIPMindustryPlugin.jar`.
 The code is under the [MIT license](LICENSE).
 
 - VPN and hosting lists: [X4BNet/lists_vpn](https://github.com/X4BNet/lists_vpn).
+- Public SOCKS proxies: [FireHOL blocklist-ipsets](https://github.com/firehol/blocklist-ipsets).
 - If you use GeoLite2: this product includes GeoLite Data created by MaxMind, available from https://www.maxmind.com.
 - If you use DB-IP: [IP Geolocation by DB-IP](https://db-ip.com), CC BY 4.0.

@@ -13,7 +13,7 @@ import java.util.Iterator;
  * only the state; BlockPlugin acts on it. Main thread only.
  */
 final class Raid {
-    private static final class Join {
+    static final class Join {
         final String address, plain, shape;
         final int fingerprint;
         final long time;
@@ -56,8 +56,8 @@ final class Raid {
             int burst,
             long windowMs,
             long holdMs) {
-        if (!add(joins, new Join(address, fingerprint, name, now), burst, windowMs) || !scripted())
-            return false;
+        if (!add(joins, new Join(address, fingerprint, name, now), burst, windowMs)
+                || !scripted(joins)) return false;
         joins.clear();
         return trigger("join burst", now, holdMs);
     }
@@ -79,7 +79,7 @@ final class Raid {
      * Adds {@code join} to {@code recent}, one per address within the window; true once it holds
      * {@code burst}.
      */
-    private static boolean add(ArrayDeque<Join> recent, Join join, int burst, long windowMs) {
+    static boolean add(ArrayDeque<Join> recent, Join join, int burst, long windowMs) {
         if (burst <= 0) return false;
         while (!recent.isEmpty() && join.time - recent.peekFirst().time > windowMs)
             recent.pollFirst();
@@ -97,16 +97,19 @@ final class Raid {
      * come with varied locales, versions, colours and devices; a script's bots share one client and
      * one name pattern.
      */
-    private boolean scripted() {
-        for (Join j : joins) {
-            int sameClient = 0, lookAlike = 0;
-            for (Join o : joins) {
-                if (o.fingerprint == j.fingerprint) sameClient++;
-                if (o == j || Suspicion.similar(j.shape, j.plain, o.shape, o.plain)) lookAlike++;
-            }
-            if (Math.max(sameClient, lookAlike) * 2 >= joins.size()) return true;
-        }
+    static boolean scripted(ArrayDeque<Join> joins) {
+        for (Join j : joins) if (alike(j, joins)) return true;
         return false;
+    }
+
+    /** At least half of {@code joins} share {@code j}'s client, or have names like its own. */
+    static boolean alike(Join j, ArrayDeque<Join> joins) {
+        int sameClient = 0, lookAlike = 0;
+        for (Join o : joins) {
+            if (o.fingerprint == j.fingerprint) sameClient++;
+            if (o == j || Suspicion.similar(j.shape, j.plain, o.shape, o.plain)) lookAlike++;
+        }
+        return Math.max(sameClient, lookAlike) * 2 >= joins.size();
     }
 
     /**

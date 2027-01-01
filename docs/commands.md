@@ -34,7 +34,7 @@ These change `config.json` and work at once, without a reload.
 
 ```text
 BlockIp: VPN mode auto (35131 ranges), GeoIP database loaded, 3 addresses blocked at accept, connect filter installed
-BlockIp: raid mode on (join burst, trusted-only votes, 8 min left), 412 trust records (5 flagged), 2 challenges waiting, 14 players tracked
+BlockIp: raid mode on (join burst, trusted-only votes, 8 min left), door closed, 412 trust records (5 flagged), 2 challenges waiting, 14 players tracked
 ```
 
 | Part | Meaning |

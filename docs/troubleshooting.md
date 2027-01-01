@@ -22,7 +22,7 @@ To let one person skip all of this, use `adduuid <uuid>`.
 | "VPN and hosting connections are not allowed on this server." | VPN address in attack mode, or with `vpnChallenge` off. Also the same uuid joining twice at once | Wait for attack mode to end, or `adduuid` |
 | "Too many players are connected from your address." | More than `maxPlayersPerIp` players from one address | Raise `maxPlayersPerIp`, or `addwhitelist` the shared address |
 | "Wrong button, or no answer in time." | Failed challenge. Also the same uuid joining twice at once | Join again and press the right button |
-| "Too many players are joining at once. Try again in a minute." | Over 200 challenged clients were loading the map | Try again |
+| "Too many players are joining at once. Try again in a minute." | A raid is on and `raidMaxUnchecked` players are being checked already, or too many maps were sent just now | Try again |
 | No message, the connection just closes | The address is blocked at accept | Wait `blockSeconds` (60), or `addwhitelist` the address, which works at once |
 
 These are the English default texts. Ukrainian and Russian players see them [translated](configuration.md#texts-and-languages).
@@ -149,6 +149,8 @@ To restore it, stop the server, repair the copy or take one from your own backup
 | `BlockIp: join burst during raid mode (<reason>): only trusted players vote now` | A scripted join burst locked votes in a running raid. |
 | `BlockIp: raid mode off` | Raid mode ended. |
 | `BlockIp: last minute refused <n> connections at accept, kicked ...` | Summary of the last minute: refused connections, kicks by country, VPN and duplicate address, and challenges. Not printed for a quiet minute. |
+| `BlockIp: door closed for <n> min ...` | Many new players connected at once, see [the door](raids.md#the-door). |
+| `BlockIp: last minute at the door: ...` | How many were told to reconnect, refused as proxies, or refused because too many were being checked. |
 | `BlockIp: last minute refused <n> votes, dropped ...` | Summary of refused votes and dropped chat lines. |
 
 Single challenge failures and single refused votes have no line of their own, only the summary.
