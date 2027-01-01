@@ -249,6 +249,16 @@ final class Tuning {
          */
         static final long STALLED_MS = 90_000L;
 
+        /**
+         * Connections a minute left to one address for its first tries, out of those the flood
+         * limit allows; the rest it may spend waiting for a place. Past the flood limit the address
+         * is blocked without a word, which is worse than a refusal.
+         */
+        static final int SPARE_CONNECTIONS = 12;
+
+        /** An address that has not waited for this long may wait anew, in ms. */
+        static final long WAIT_MS = 60_000L;
+
         /** UDP addresses that differ from their TCP one remembered, at most. */
         static final int MAX_FRONTS = 1_000;
 

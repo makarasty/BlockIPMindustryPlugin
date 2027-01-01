@@ -189,4 +189,31 @@ class TrustStoreTest {
         assertFalse(store.isFlagged("bot0"));
         assertTrue(store.isFlagged("bot" + TrustStore.MAX_FLAGGED));
     }
+
+    @Test
+    void minutesOnOtherServersAreTheBestUnflaggedOnes(@TempDir Path dir) throws Exception {
+        String[] files = {
+            "BlockIp trust 1\na 40 1 1 1 1 0\nb 500 1 1 1 1 1\nc 7 1 1 1 1 0\n",
+            "BlockIp trust 1\na 300 1 1 1 1 0\nd 9 1\n",
+            "something else\ne 99 1 1 1 1 0\n",
+            "BlockIp trust 1\nf oops 1 1 1 1 0\n"
+        };
+        for (int i = 0; i < files.length; i++) {
+            Path blockip = Files.createDirectories(dir.resolve("s" + i + "/config/mods/blockip"));
+            Files.writeString(blockip.resolve("trust.txt"), files[i]);
+        }
+        Files.createDirectories(dir.resolve("maps"));
+        Path own =
+                Files.createDirectories(dir.resolve("own/config/mods/blockip"))
+                        .resolve("trust.txt");
+        Files.writeString(own, "BlockIp trust 1\nmine 50 1 1 1 1 0\n");
+        assertEquals(java.util.Map.of("a", 300, "c", 7), TrustStore.minutesIn(dir.toString(), own));
+        for (int i = 0; i < files.length; i++)
+            try (var left = Files.list(dir.resolve("s" + i + "/config/mods/blockip"))) {
+                assertEquals(1, left.count(), "only read");
+            }
+        assertEquals(
+                java.util.Map.of(), TrustStore.minutesIn(dir.resolve("missing").toString(), own));
+        assertEquals(java.util.Map.of(), TrustStore.minutesIn("a\0b", own), "not a path");
+    }
 }

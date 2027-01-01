@@ -49,6 +49,7 @@ Reload before you use a console command that changes a list, such as `addcountry
   "voteRefusedText": "[scarlet]You cannot vote yet:[] play a while on this server first.",
   "trustedMinutes": 120,
   "trustedDays": 2,
+  "trustFolder": "",
   "coordinatedCommands": 3,
   "coordinatedSeconds": 3,
   "raidJoins": 6,
@@ -142,6 +143,7 @@ How these work: [raids.md](raids.md#trust-levels).
 | `voteMinActiveMinutes` | 30 | Under this many active minutes a player is low trust: challenged by raid mode and counted for chat floods. It does not decide who may vote. |
 | `trustedMinutes` | 120 | Active minutes a player needs to be trusted. |
 | `trustedDays` | 2 | Days those minutes must be spread over. Also how many days the softer rules after a first install last. |
+| `trustFolder` | empty | For several servers on one machine: the folder that holds them, for example `/srv/mindustry` for `/srv/mindustry/pvp/config/...` and `/srv/mindustry/hub/config/...`. Someone with `voteMinActiveMinutes` on one of them is then low trust on none. Read at the start, every few minutes and by `blockipreload`. |
 
 ## Raid mode
 

@@ -14,6 +14,8 @@ Trust is counted per uuid and per server.
 
 A uuid in `uuidWhiteList` is trusted from the start.
 
+With several servers on one machine, set [`trustFolder`](configuration.md#trust): a player known on one of them is then known on all. To be trusted they still need the minutes on that very server.
+
 ## What counts as an active minute
 
 Every minute BlockIP looks at what each player did. The minute counts if one of these is true:
@@ -117,10 +119,11 @@ Most raid bots never reach the challenge. When many low-trust players connect at
 - **Come back once.** A low-trust player is told that the server is restarting. Every Mindustry client answers that by reconnecting on its own about a second later, so a person only sees "Reconnecting". A bot that makes up a new uuid for each connection never gets in.
 - **Proxies.** Mindustry uses TCP and UDP. Most public proxies carry only TCP, so the UDP comes straight from whoever runs the bots. When three uuids from three addresses within a minute share one UDP address that is not their own, they are refused. One player whose carrier does this is not.
 - **Room.** In raid mode at most `raidMaxUnchecked` (10) players are checked at a time, so bots cannot fill the server. Half of these places are closed to players who look like the burst.
-- **Pace.** At most 10 maps are sent in 10 seconds.
+- **Pace.** At most 10 maps are sent in 10 seconds, 5 of them to players who look like the burst.
+- **No place free.** The player's game keeps reconnecting by itself, up to 20 times an address (about half a minute for one player), and gets in as soon as there is room. After that it shows "Too many players are joining at once". In a group of more than ten newcomers with identical clients the last ones can still end there if the others take long over the check.
 - If the burst looks scripted and at least two of those bots got into the game before the door closed, raid mode starts with the reason `connect burst`, and votes stay open.
-- A burst in the first two minutes after the server starts does not close the door, because everyone reconnects then.
-- A player who has been loading the map for over 90 seconds gives up their place when no other is free.
+- A burst in the first two minutes after the server starts does not close the door and nobody is refused as a proxy, because everyone reconnects then.
+- A player who has been loading the map for over 90 seconds gives up their place when no other is free. Never to someone who looks like the burst.
 
 Known and trusted players, admins and whitelisted players do not notice the door. `"doorCheck": false` turns it off.
 

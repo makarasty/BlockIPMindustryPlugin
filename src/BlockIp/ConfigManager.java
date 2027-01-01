@@ -146,6 +146,13 @@ public class ConfigManager {
         public int trustedDays = 2;
 
         /**
+         * The folder that holds your servers on this machine, each in a folder of its own. Someone
+         * active on one of them for voteMinActiveMinutes is then low trust on none. Empty: each
+         * server knows only its own players.
+         */
+        public String trustFolder = "";
+
+        /**
          * The same vote command from this many players not yet trusted within this many seconds is
          * an attack: raid mode.
          */
@@ -213,6 +220,7 @@ public class ConfigManager {
             if (ipWhiteList == null) ipWhiteList = defaults.ipWhiteList;
             if (uuidWhiteList == null) uuidWhiteList = defaults.uuidWhiteList;
             if (vpnLists == null) vpnLists = defaults.vpnLists;
+            if (trustFolder == null) trustFolder = "";
             if (kickText == null) kickText = defaults.kickText;
             if (vpnKickText == null) vpnKickText = defaults.vpnKickText;
             if (duplicateKickText == null) duplicateKickText = defaults.duplicateKickText;

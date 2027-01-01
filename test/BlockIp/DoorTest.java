@@ -113,10 +113,13 @@ class DoorTest {
     void halfThePlacesAreKeptFromThoseWhoLookLikeTheBurst() {
         for (int i = 0; i < 30; i++) inRaid("u" + i, "1.1.1." + i, 0, i);
         assertEquals(Door.Answer.full, inRaid("u1", "1.1.1.1", 6, 1_000));
-        assertEquals(Door.Answer.noRoom, inRaid("u1", "1.1.1.1", 5, 1_000), "one fewer is enough");
+        assertEquals(
+                Door.Answer.full, inRaid("u1", "1.1.1.1", 5, 1_000), "nobody is dropped for it");
         Raid.Join first = new Raid.Join("2.2.2.2", 99, "Оксана", 1_000),
                 again = new Raid.Join("2.2.2.2", 99, "Оксана", 2_000);
         assertEquals(Door.Answer.comeBack, door.knock("p", first, null, true, true, 5, config));
+        assertEquals(Door.Answer.noRoom, door.knock("p", again, null, true, true, 10, config));
+        assertEquals(Door.Answer.full, door.knock("p", again, null, true, true, 11, config));
         assertEquals(Door.Answer.in, door.knock("p", again, null, true, true, 5, config));
     }
 
@@ -160,6 +163,54 @@ class DoorTest {
             Raid.Join join = new Raid.Join("1.1.1." + i, 7, "player", i);
             assertEquals(Door.Answer.in, door.knock("u" + i, join, null, false, false, 0, config));
         }
+    }
+
+    @Test
+    void playersOfOneCarrierAfterARestartAreNoProxies() {
+        for (int i = 0; i < 5; i++) {
+            Raid.Join join = new Raid.Join("1.1.1." + i, i, "player", i);
+            assertEquals(
+                    Door.Answer.in, door.knock("u" + i, join, "5.5.5.5", false, false, 0, config));
+        }
+        assertFalse(door.closed(10));
+    }
+
+    /** Twelve with the default client, back from a match; raid mode starts once two are in. */
+    @Test
+    void aGroupWaitsForItsPlacesByItself() {
+        java.util.Map<Integer, Integer> in = new java.util.HashMap<>();
+        int texts = 0;
+        for (int t = 0; t < 60_000; t += 1_200)
+            for (int p = 0; p < 12; p++) {
+                if (in.containsKey(p)) continue;
+                int now = t, checked = 0;
+                // Each walks and presses within eight seconds
+                for (int since : in.values()) if (now - since < 8_000) checked++;
+                String address = "3.3.3." + p;
+                Raid.Join join = new Raid.Join(address, 7, "player" + p, now);
+                boolean raid = in.size() >= 2;
+                switch (door.knock("g" + p, join, null, true, raid, raid ? checked : 0, config)) {
+                    case in -> {
+                        in.put(p, now);
+                        door.mapSent(now);
+                    }
+                    case noRoom, full -> texts += door.mayWait(address, now, config) ? 0 : 1;
+                    default -> {}
+                }
+            }
+        assertEquals(0, texts);
+        assertEquals(12, in.size());
+    }
+
+    @Test
+    void waitingStaysUnderTheFloodLimit() {
+        int may = 0;
+        for (int i = 0; i < 100; i++) if (door.mayWait("a", i * 300L, config)) may++;
+        assertEquals(20, may);
+        assertTrue(door.mayWait("b", 30_000, config), "another address");
+        assertTrue(door.mayWait("a", 100_000, config), "a quiet minute later");
+        config.maxConnectionsPerIp = 1;
+        assertFalse(door.mayWait("c", 0, config), "no connections to spare");
     }
 
     @Test

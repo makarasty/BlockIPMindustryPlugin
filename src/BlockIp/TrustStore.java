@@ -5,11 +5,14 @@ import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -264,10 +267,57 @@ final class TrustStore {
                         file,
                         StandardCopyOption.REPLACE_EXISTING,
                         StandardCopyOption.ATOMIC_MOVE);
+            } catch (AccessDeniedException e) {
+                // On Windows, while another server reads it (see minutesIn)
+                try {
+                    Thread.sleep(200);
+                } catch (InterruptedException stop) {
+                    Thread.currentThread().interrupt();
+                }
+                try {
+                    Files.move(
+                            temp,
+                            file,
+                            StandardCopyOption.REPLACE_EXISTING,
+                            StandardCopyOption.ATOMIC_MOVE);
+                } catch (AccessDeniedException again) {
+                    Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+                }
             } catch (AtomicMoveNotSupportedException e) {
                 Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
             }
         }
+    }
+
+    /**
+     * The most active minutes each uuid has on any one of the servers in {@code folder} but the one
+     * {@code own} belongs to, those flagged there left out. Only reads: the files belong to running
+     * servers, which replace them whole.
+     */
+    static Map<String, Integer> minutesIn(String folder, Path own) {
+        HashMap<String, Integer> best = new HashMap<>();
+        try (DirectoryStream<Path> servers = Files.newDirectoryStream(Path.of(folder))) {
+            for (Path server : servers) {
+                Path file = server.resolve("config/mods/blockip/trust.txt");
+                if (!Files.isRegularFile(file)) continue;
+                try {
+                    if (Files.exists(own) && Files.isSameFile(file, own)) continue;
+                    // Whole, before it is parsed: on Windows its server cannot replace an open file
+                    List<String> lines = Files.readString(file).lines().toList();
+                    if (lines.isEmpty() || !HEADER.equals(lines.get(0))) continue;
+                    for (String line : lines) {
+                        String[] f = line.split(" ");
+                        if (f.length == 7 && f[6].equals("0"))
+                            best.merge(f[0], Integer.parseInt(f[1]), Math::max);
+                    }
+                } catch (IOException | NumberFormatException e) {
+                    Log.warn("BlockIp: could not read trust from @: @", file, e.toString());
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            Log.warn("BlockIp: could not read trust in @: @", folder, e.toString());
+        }
+        return best;
     }
 
     /**

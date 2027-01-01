@@ -25,7 +25,7 @@ final class Door {
         proxied,
         /** Enough newcomers are being checked; one fewer and this one gets in. */
         noRoom,
-        /** Far too many are being checked, or enough got the map just now. */
+        /** Too many are being checked, or got the map just now. See {@link #mayWait}. */
         full
     }
 
@@ -42,6 +42,11 @@ final class Door {
 
     /** When the last few maps were sent through a closed door. */
     private final ArrayDeque<Long> sent = new ArrayDeque<>();
+
+    /** Address -> how often it was told to come back for want of a place, and when last. */
+    private final LinkedHashMap<String, Wait> waits = new LinkedHashMap<>();
+
+    private record Wait(int times, long last) {}
 
     private long closedUntil;
 
@@ -68,7 +73,8 @@ final class Door {
         boolean burst =
                 told == null
                         && Raid.add(knocks, join, config.raidJoins, config.raidJoinSeconds * 1000L);
-        boolean proxied = udp != null && !udp.equals(join.address) && shared(udp, uuid, join);
+        boolean proxied =
+                settled && udp != null && !udp.equals(join.address) && shared(udp, uuid, join);
         if (burst && settled || proxied)
             closedUntil = Math.max(closedUntil, now + config.raidHoldMinutes * 60_000L);
         if (!raid && !closed(now)) return Answer.in;
@@ -86,12 +92,33 @@ final class Door {
         // Bots that do reconnect share one client or name pattern: half the places are kept from
         // those who do, or a real newcomer finds none free
         int half = alike(join, config) ? 2 : 1;
-        if (sent.size() * half >= Tuning.Door.MAPS_PER_PACE) return Answer.full;
+        boolean paced = sent.size() * half >= Tuning.Door.MAPS_PER_PACE;
+        // Nobody loses a place to one who looks like the burst
         if (raid && config.raidMaxUnchecked > 0 && unchecked * half >= config.raidMaxUnchecked)
-            return (unchecked - 1) * half < config.raidMaxUnchecked ? Answer.noRoom : Answer.full;
+            return !paced && half == 1 && unchecked == config.raidMaxUnchecked
+                    ? Answer.noRoom
+                    : Answer.full;
+        if (paced) return Answer.full;
         // One ticket, one map: a uuid that returns from a hundred addresses gets in once
         tickets.remove(uuid);
         return Answer.in;
+    }
+
+    /**
+     * For one there is no place for now: whether to have its client try again by itself. A text
+     * kick ends the tries, and someone who came over from another server is then out of both.
+     */
+    boolean mayWait(String address, long now, ConfigManager.ConfigData config) {
+        Wait before = waits.remove(address);
+        int times = before == null || now - before.last > Tuning.Door.WAIT_MS ? 0 : before.times;
+        int allowed =
+                (config.maxConnectionsPerIp > 0 ? config.maxConnectionsPerIp : 4)
+                                * Tuning.FloodGuard.LONG_WINDOW_FACTOR
+                        - Tuning.Door.SPARE_CONNECTIONS;
+        boolean may = times < allowed;
+        waits.put(address, new Wait(may ? times + 1 : times, now));
+        if (waits.size() > Tuning.Door.MAX_TICKETS) dropOldest(waits);
+        return may;
     }
 
     /** Vanilla's own checks let it in as well, and it gets the map. */

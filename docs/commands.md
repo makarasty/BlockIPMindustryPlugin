@@ -6,7 +6,7 @@ BlockIP is controlled from the server console. This page lists its commands, exp
 
 | Command | What it does |
 | :--- | :--- |
-| `blockipreload` | Loads `config.json` and `ip.mmdb` again. Downloads the VPN list again unless `vpnMode` is `off`. It does not read the trust file, and blocks and a running raid stay. |
+| `blockipreload` | Loads `config.json` and `ip.mmdb` again. Downloads the VPN list again unless `vpnMode` is `off`. It does not read this server's trust file, only those of the others when `trustFolder` is set, and blocks and a running raid stay. |
 | `blockipstats` | Shows what BlockIP is doing now, see [below](#what-blockipstats-shows). |
 | `blockipinfo <name\|uuid>` | Shows one player's trust, suspicion score and vote status, see [below](#what-blockipinfo-shows). |
 | `blockipunflag <uuid>` | Removes the flag a failed challenge put on a uuid. |
@@ -52,14 +52,14 @@ BlockIp: raid mode on (join burst, trusted-only votes, 8 min left), door closed,
 ## What blockipinfo shows
 
 ```text
-BlockIp: Ironclad (Qm9ndXNVdWlkMQ==): 45 active min on 2 days, first seen 4320 min ago, last seen 1 min ago, known
+BlockIp: Ironclad (Qm9ndXNVdWlkMQ==): 45 active min on 2 days, 0 on another server, first seen 4320 min ago, last seen 1 min ago, known
 BlockIp: suspicion 0 (+10 not trusted yet, -15 2 days), vote: allowed
 ```
 
 - You can give a uuid, a full name without colours, or a part of the name of an online player.
 - For a name with spaces, type one word of it. The command takes a single word.
-- A player who is offline can only be found by uuid, and only if they have a trust record or a flag.
-- The first line shows active minutes, days, first and last seen, `flagged` if the uuid is flagged, and the trust level: `low trust`, `known` or `trusted`. See [raids.md](raids.md#trust-levels).
+- A player who is offline can only be found by uuid, and only if they have a trust record, here or on another server in `trustFolder`, or a flag.
+- The first line shows active minutes, days, the most minutes on another server in `trustFolder`, first and last seen, `flagged` if the uuid is flagged, and the trust level: `low trust`, `known` or `trusted`. See [raids.md](raids.md#trust-levels).
 - The second line shows the [suspicion score](raids.md#suspicion-score) with its parts.
 - `vote:` is shown for online players. It says whether the player may cast a vote now, or why not. Starting a kick takes more minutes, and that is not shown.
 

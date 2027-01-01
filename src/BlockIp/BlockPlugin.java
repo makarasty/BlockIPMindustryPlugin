@@ -69,6 +69,10 @@ public class BlockPlugin extends Plugin {
     private boolean doorLogged;
     private final Chorus voteChorus = new Chorus(), chatChorus = new Chorus();
     private TrustStore trust = new TrustStore();
+
+    /** Active minutes by uuid on the other servers of this machine (see trustFolder). */
+    private volatile Map<String, Integer> elsewhere = Map.of();
+
     private final AtomicBoolean saving = new AtomicBoolean(), saveFailed = new AtomicBoolean();
 
     /** Online players by uuid, from join to leave. */
@@ -137,7 +141,8 @@ public class BlockPlugin extends Plugin {
             int fingerprint,
             boolean lowTrust,
             boolean untrusted,
-            boolean vpnChallenge) {}
+            boolean vpnChallenge,
+            boolean checked) {}
 
     /** The running plugin, for {@link #voteRefusal(String, boolean, boolean)}; null until init. */
     private static volatile BlockPlugin instance;
@@ -181,6 +186,7 @@ public class BlockPlugin extends Plugin {
         refreshVpnList(false);
         trust = TrustStore.load(trustPath(), Time.millis());
         trustSince = trust.firstSeen(Time.millis());
+        readElsewhere();
         // Saved every few minutes when it changed, and once more as the server shuts down
         Core.app.addListener(
                 new ApplicationListener() {
@@ -343,10 +349,15 @@ public class BlockPlugin extends Plugin {
         }
 
         int fingerprint = fingerprint(event.packet);
-        if (config.doorCheck && lowTrust && !passesDoor(event, fingerprint, now, config)) return;
+        // An admin from a device not bound here yet is let through to log in; raid mode still
+        // checks them
+        boolean checked = config.doorCheck && lowTrust && !(info != null && info.admin);
+        if (checked && !passesDoor(event, fingerprint, now, config)) return;
 
         // Vanilla checks the rest after this event; onConnect takes it from there if it got in
-        admitted = new Admitted(event.connection, fingerprint, lowTrust, untrusted, vpnChallenge);
+        admitted =
+                new Admitted(
+                        event.connection, fingerprint, lowTrust, untrusted, vpnChallenge, checked);
     }
 
     /** See {@link Door}. Last of the checks here, so an address refused for good gets no ticket. */
@@ -376,6 +387,8 @@ public class BlockPlugin extends Plugin {
                             : "burst of connections");
         }
         raidBehindDoor(now, config);
+        if ((answer == Door.Answer.noRoom || answer == Door.Answer.full)
+                && door.mayWait(join.address, now, config)) answer = Door.Answer.comeBack;
         switch (answer) {
             case in -> {
                 return true;
@@ -499,7 +512,7 @@ public class BlockPlugin extends Plugin {
         TrustStore.Record record = trust.get(uuid);
         boolean burst =
                 Suspicion.burstJoin(a.untrusted, record, started, now, ConfigManager.settings());
-        if (a.lowTrust && (raid.active(now) || door.closed(now))) door.mapSent(now);
+        if (a.checked && (raid.active(now) || door.closed(now))) door.mapSent(now);
         arrivals.put(uuid, new Arrival(a.fingerprint, burst, burst && record == null));
         // During a raid every low-trust join is checked, VPN or not; a uuid that failed one before,
         // always
@@ -690,7 +703,7 @@ public class BlockPlugin extends Plugin {
         challengesFailed++;
         // It never joined, so it may be a stranger sending a regular's uuid: that costs the regular
         // nothing
-        if (trust.minutes(uuid) < config.voteMinActiveMinutes) trust.flag(uuid);
+        if (minutes(uuid) < config.voteMinActiveMinutes) trust.flag(uuid);
         if (connection.isConnected())
             connection.kick(Texts.local(config.challengeFailText, localeOf(connection)), 0);
         // Raid mode challenges residential and mobile addresses too, where one newcomer closing the
@@ -1482,7 +1495,17 @@ public class BlockPlugin extends Plugin {
      */
     private boolean lowTrust(String uuid, ConfigManager.ConfigData config) {
         return !ConfigManager.isUuidWhitelisted(uuid)
-                && (trust.isFlagged(uuid) || trust.minutes(uuid) < config.voteMinActiveMinutes);
+                && (trust.isFlagged(uuid) || minutes(uuid) < config.voteMinActiveMinutes);
+    }
+
+    /** Active minutes here or on the sibling server that knows them best. */
+    private int minutes(String uuid) {
+        return Math.max(trust.minutes(uuid), uuid == null ? 0 : elsewhere.getOrDefault(uuid, 0));
+    }
+
+    private void readElsewhere() {
+        String folder = ConfigManager.settings().trustFolder;
+        elsewhere = folder.isBlank() ? Map.of() : TrustStore.minutesIn(folder, trustPath());
     }
 
     /**
@@ -1597,6 +1620,7 @@ public class BlockPlugin extends Plugin {
         if (++minutesSinceSave >= Tuning.Timers.SAVE_MINUTES) {
             minutesSinceSave = 0;
             saveTrust();
+            Threads.daemon("BlockIp-elsewhere", this::readElsewhere);
         }
 
         // A server that runs for months would otherwise check against the list it started with
@@ -1708,6 +1732,7 @@ public class BlockPlugin extends Plugin {
                     try {
                         ConfigManager.load();
                         refreshVpnList(true);
+                        readElsewhere();
                         guardCommands();
                         Log.info("Configuration reloaded.");
                     } catch (Exception e) {
@@ -1777,7 +1802,10 @@ public class BlockPlugin extends Plugin {
                                                         .contains(part));
                     String uuid = player != null ? player.uuid() : args[0];
                     TrustStore.Record record = trust.get(uuid);
-                    if (player == null && record == null && !trust.isFlagged(uuid)) {
+                    if (player == null
+                            && record == null
+                            && !trust.isFlagged(uuid)
+                            && !elsewhere.containsKey(uuid)) {
                         Log.err("No online player or trust record for @.", args[0]);
                         return;
                     }
@@ -1786,11 +1814,12 @@ public class BlockPlugin extends Plugin {
                     StringBuilder why = new StringBuilder();
                     int score = score(uuid, player != null && player.admin, now, why);
                     Log.info(
-                            "BlockIp: @ (@): @ active min on @ days, first seen @, last seen @@, @",
+                            "BlockIp: @ (@): @ active min on @ days, @ on another server, first seen @, last seen @@, @",
                             player != null ? Strings.stripColors(player.name) : "offline",
                             uuid,
                             record == null ? 0 : record.minutes,
                             record == null ? 0 : record.days,
+                            elsewhere.getOrDefault(uuid, 0),
                             record == null
                                     ? "-"
                                     : Time.timeSinceMillis(record.firstSeen) / 60_000 + " min ago",

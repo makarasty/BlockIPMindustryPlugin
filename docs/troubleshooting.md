@@ -22,7 +22,7 @@ To let one person skip all of this, use `adduuid <uuid>`.
 | "VPN and hosting connections are not allowed on this server." | VPN address in attack mode, or with `vpnChallenge` off. Also the same uuid joining twice at once | Wait for attack mode to end, or `adduuid` |
 | "Too many players are connected from your address." | More than `maxPlayersPerIp` players from one address | Raise `maxPlayersPerIp`, or `addwhitelist` the shared address |
 | "Wrong button, or no answer in time." | Failed challenge. Also the same uuid joining twice at once | Join again and press the right button |
-| "Too many players are joining at once. Try again in a minute." | A raid is on and `raidMaxUnchecked` players are being checked already, or too many maps were sent just now | Try again |
+| "Too many players are joining at once. Try again in a minute." | A raid is on and `raidMaxUnchecked` players are being checked already, or too many maps were sent just now, and their game has tried for a while | Try again |
 | No message, the connection just closes | The address is blocked at accept | Wait `blockSeconds` (60), or `addwhitelist` the address, which works at once |
 
 These are the English default texts. Ukrainian and Russian players see them [translated](configuration.md#texts-and-languages).
